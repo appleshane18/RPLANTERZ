@@ -53,13 +53,22 @@ class AuthController extends Controller
             return $this->redirectByRole(Auth::user()->role);
         }
 
-        return view('auth.force-password-change');
+        return view('auth.force-password');
     }
 
     public function updateForcePasswordChange(Request $request)
     {
         $request->validate([
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'regex:/[A-Z]/',
+                'regex:/[a-z]/',
+                'regex:/[0-9]/',
+                'regex:/[^A-Za-z0-9]/',
+            ],
         ]);
 
         $user = Auth::user();
@@ -69,8 +78,13 @@ class AuthController extends Controller
 
         ActivityLogger::log('Changed temporary password on first login', 'Authentication', $user->user_id, $user->branch_id);
 
-        return $this->redirectByRole($user->role)
-            ->with('success', 'Password updated successfully.');
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()
+            ->route('login', ['portal' => 'employee'])
+            ->with('status', 'Password updated successfully. Please log in with your new password.');
     }
 
     public function logout(Request $request)

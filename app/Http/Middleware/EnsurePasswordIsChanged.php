@@ -12,8 +12,12 @@ class EnsurePasswordIsChanged
     {
         $user = $request->user();
 
-        if ($user && $user->must_change_password && !$request->routeIs('password.force.*')) {
-            return redirect()->route('password.force.form');
+        if (
+            $user
+            && $user->must_change_password
+            && ! $request->routeIs('password.change', 'password.change.*', 'logout')
+        ) {
+            return redirect()->route('password.change');
         }
 
         return $next($request);

@@ -14,10 +14,10 @@ class UserSeeder extends Seeder
         $mlang = Branch::where('branch_name', 'like', '%M\'lang%')->first();
 
         // 1 Owner (walang forced password change sa seed)
-        User::firstOrCreate(
+        User::updateOrCreate(
             ['email' => 'owner@rplanterz.com'],
             [
-                'name' => 'Business Owner',
+                'name' => 'Herbert Mariano',
                 'password' => 'OwnerPass123!',
                 'role' => 'owner',
                 'branch_id' => null,
@@ -29,7 +29,7 @@ class UserSeeder extends Seeder
         $branches = array_filter([
             ['branch' => $kabacan, 'prefix' => 'kab'],
             ['branch' => $mlang, 'prefix' => 'mlg'],
-        ], fn ($item) => $item['branch'] !== null);
+        ], fn($item) => $item['branch'] !== null);
 
         foreach ($branches as $entry) {
             $branch = $entry['branch'];
