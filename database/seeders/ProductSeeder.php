@@ -5,8 +5,8 @@ namespace Database\Seeders;
 use App\Models\Branch;
 use App\Models\Inventory;
 use App\Models\Product;
-use App\Models\ProductBatch;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class ProductSeeder extends Seeder
 {
@@ -50,6 +50,9 @@ class ProductSeeder extends Seeder
             ],
         ];
 
+        $dateReceived = now()->toDateString();
+        $expiryDate = now()->addYear()->toDateString();
+
         foreach ($products as $index => $item) {
             $product = Product::firstOrCreate(
                 ['barcode' => $item['barcode']],
@@ -65,27 +68,32 @@ class ProductSeeder extends Seeder
                 ]
             );
 
+            $productId = $product->product_id ?? $product->id;
+
             foreach ($branches as $bIndex => $branch) {
-                ProductBatch::firstOrCreate(
+                $branchId = $branch->branch_id ?? $branch->id;
+                $batchName = 'INIT-B' . ($index + 1) . '-' . ($bIndex + 1);
+
+                DB::table('products_batches')->updateOrInsert(
                     [
-                        'product_id' => $product->product_id,
-                        'branch_id' => $branch->branch_id,
-                        'batch_name' => 'INIT-B' . ($index + 1) . '-' . ($bIndex + 1),
+                        'product_id' => $productId,
+                        'branch_id' => $branchId,
+                        'batch_name' => $batchName,
                     ],
                     [
                         'supplier_name' => 'Opening Balance',
                         'quantity_received' => $item['qty'],
                         'quantity_remaining' => $item['qty'],
                         'unit_cost' => $item['cost_price'],
-                        'date_received' => now()->toDateString(),
-                        'expiry_date' => now()->addYear()->toDateString(),
+                        'date_received' => $dateReceived,
+                        'expiry_date' => $expiryDate,
                     ]
                 );
 
                 Inventory::firstOrCreate(
                     [
-                        'product_id' => $product->product_id,
-                        'branch_id' => $branch->branch_id,
+                        'product_id' => $productId,
+                        'branch_id' => $branchId,
                     ],
                     [
                         'quantity' => $item['qty'],
