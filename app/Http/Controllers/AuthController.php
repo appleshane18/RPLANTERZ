@@ -89,6 +89,20 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $this->endSession($request);
+
+        return redirect()->route('landing');
+    }
+
+    public function customerLogout(Request $request)
+    {
+        $this->endSession($request);
+
+        return redirect('/')->setStatusCode(303);
+    }
+
+    private function endSession(Request $request): void
+    {
         $user = Auth::user();
         if ($user) {
             ActivityLogger::log('Logged out of system', 'Authentication', $user->user_id, $user->branch_id);
@@ -97,8 +111,6 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-
-        return redirect()->route('landing');
     }
 
     protected function redirectByRole(string $role)

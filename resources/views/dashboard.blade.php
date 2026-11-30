@@ -252,14 +252,11 @@
                 </a>
 
                 @if (\Illuminate\Support\Facades\Route::has('logout'))
-                    <form method="POST" action="{{ route('logout') }}" class="mt-6 border-t border-white/10 pt-4">
-                        @csrf
-                        <button type="submit"
-                            class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left font-medium text-red-200 transition hover:bg-white/10 hover:text-white">
+                    <button id="ownerLogoutButton" type="button"
+                            class="mt-6 flex min-h-11 w-full items-center gap-3 rounded-lg border-t border-white/10 px-3 pt-4 text-left font-medium text-red-200 transition hover:bg-white/10 hover:text-white">
                             <i data-lucide="log-out" class="h-5 w-5"></i>
                             Log Out
-                        </button>
-                    </form>
+                    </button>
                 @endif
             </nav>
         </aside>
@@ -948,8 +945,29 @@
         </div>
     </div>
 
+    <div id="ownerLogoutModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+        <section role="dialog" aria-modal="true" aria-labelledby="ownerLogoutTitle" class="w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
+            <span class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-50 text-emerald-700"><i data-lucide="sprout" class="h-8 w-8"></i></span>
+            <h2 id="ownerLogoutTitle" class="mt-5 text-2xl font-extrabold text-slate-900">Leaving the grow room?</h2>
+            <p class="mt-3 text-sm leading-6 text-slate-600">Your team and branches will be here when you return. Are you ready to sign out of the owner dashboard?</p>
+            <div class="mt-6 grid gap-3 sm:grid-cols-2">
+                <button id="cancelOwnerLogout" type="button" class="h-11 rounded-xl border border-slate-300 text-sm font-bold text-slate-700">Stay on dashboard</button>
+                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="h-11 w-full rounded-xl bg-emerald-700 text-sm font-bold text-white hover:bg-emerald-800">Yes, sign me out</button></form>
+            </div>
+        </section>
+    </div>
+
     <script>
         lucide.createIcons();
+        const ownerLogoutModal = document.getElementById("ownerLogoutModal");
+        document.getElementById("ownerLogoutButton")?.addEventListener("click", () => {
+            ownerLogoutModal.classList.remove("hidden");
+            ownerLogoutModal.classList.add("flex");
+        });
+        document.getElementById("cancelOwnerLogout")?.addEventListener("click", () => {
+            ownerLogoutModal.classList.add("hidden");
+            ownerLogoutModal.classList.remove("flex");
+        });
 
         const sidebar = document.getElementById("sidebar");
         const sidebarBackdrop = document.getElementById("sidebarBackdrop");

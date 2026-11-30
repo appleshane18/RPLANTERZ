@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Route;
 
 // Public Landing Page (Fig. 3) & Catalog placeholder
 Route::get('/', fn() => view('welcome'))->name('landing');
-Route::get('/catalog', fn() => view('catalog.index'))->name('catalog.index');
+Route::get('/catalog', fn() => view('customer.catalog'))->name('catalog.index');
+Route::post('/customer/logout', [AuthController::class, 'customerLogout'])->name('customer.logout');
 
 // Authentication (Fig. 4)
 Route::middleware('guest')->group(function () {
