@@ -2,12 +2,44 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\Cashier\ExpenseController as CashierExpenseController;
+use App\Http\Controllers\Cashier\NotificationController as CashierNotificationController;
+use App\Http\Controllers\Cashier\PendingSyncController as CashierPendingSyncController;
+use App\Http\Controllers\Cashier\PosController;
+use App\Http\Controllers\Cashier\RefundController as CashierRefundController;
+use App\Http\Controllers\Cashier\ReportController as CashierReportController;
+use App\Http\Controllers\Cashier\SalesHistoryController as CashierSalesHistoryController;
+use App\Http\Controllers\Checker\AdjustmentController as CheckerAdjustmentController;
+use App\Http\Controllers\Checker\BarcodeController as CheckerBarcodeController;
+use App\Http\Controllers\Checker\DashboardController as CheckerDashboardController;
+use App\Http\Controllers\Checker\InventoryLevelController as CheckerInventoryLevelController;
+use App\Http\Controllers\Checker\NotificationController as CheckerNotificationController;
+use App\Http\Controllers\Checker\ProductController as CheckerProductController;
+use App\Http\Controllers\Checker\PurchaseController as CheckerPurchaseController;
+use App\Http\Controllers\Checker\SyncReviewController as CheckerSyncReviewController;
+use App\Http\Controllers\Checker\TransferController as CheckerTransferController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\Owner\BirReportController;
+use App\Http\Controllers\Owner\DashboardController as OwnerDashboardController;
+use App\Http\Controllers\Owner\ExpenseController as OwnerExpenseController;
+use App\Http\Controllers\Owner\FinancialStatementController;
+use App\Http\Controllers\Owner\FixedAssetController;
+use App\Http\Controllers\Owner\InventoryController as OwnerInventoryController;
+use App\Http\Controllers\Owner\JournalController;
+use App\Http\Controllers\Owner\LedgerController;
+use App\Http\Controllers\Owner\LoanController;
+use App\Http\Controllers\Owner\ProductController as OwnerProductController;
+use App\Http\Controllers\Owner\ReceivableController;
+use App\Http\Controllers\Owner\RefundController as OwnerRefundController;
+use App\Http\Controllers\Owner\SalesHistoryController as OwnerSalesHistoryController;
+use App\Http\Controllers\Owner\TransferController as OwnerTransferController;
+use App\Http\Controllers\Owner\TrialBalanceController;
 use Illuminate\Support\Facades\Route;
 
-// Public Landing Page (Fig. 3) & Catalog placeholder
-Route::get('/', fn() => view('welcome'))->name('landing');
-Route::get('/catalog', fn() => view('customer.catalog'))->name('catalog.index');
+// Public Landing Page (Fig. 3) & Catalog
+Route::get('/', fn () => view('welcome'))->name('landing');
+Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog.index');
 Route::post('/customer/logout', [AuthController::class, 'customerLogout'])->name('customer.logout');
 
 // Authentication (Fig. 4)
@@ -28,7 +60,37 @@ Route::middleware('auth')->group(function () {
 
         // Owner Routes
         Route::middleware('role:owner')->prefix('owner')->name('owner.')->group(function () {
-            Route::get('/dashboard', fn() => view('dashboard'))->name('dashboard');
+            Route::get('/dashboard', [OwnerDashboardController::class, 'index'])->name('dashboard');
+
+            Route::get('/sales-history', [OwnerSalesHistoryController::class, 'index'])->name('sales-history.index');
+
+            Route::get('/refunds', [OwnerRefundController::class, 'index'])->name('refunds.index');
+            Route::post('/refunds/{refund}/approve', [OwnerRefundController::class, 'approve'])->name('refunds.approve');
+            Route::post('/refunds/{refund}/reject', [OwnerRefundController::class, 'reject'])->name('refunds.reject');
+
+            Route::get('/receivables', [ReceivableController::class, 'index'])->name('receivables.index');
+            Route::post('/receivables/{receivable}/payments', [ReceivableController::class, 'storePayment'])->name('receivables.payments.store');
+
+            Route::get('/products', [OwnerProductController::class, 'index'])->name('products.index');
+            Route::get('/inventory', [OwnerInventoryController::class, 'index'])->name('inventory.index');
+            Route::get('/transfers', [OwnerTransferController::class, 'index'])->name('transfers.index');
+
+            Route::get('/expenses', [OwnerExpenseController::class, 'index'])->name('expenses.index');
+            Route::get('/journal', [JournalController::class, 'index'])->name('journal.index');
+            Route::get('/ledger', [LedgerController::class, 'index'])->name('ledger.index');
+            Route::get('/trial-balance', [TrialBalanceController::class, 'index'])->name('trial-balance.index');
+            Route::get('/financial-statements', [FinancialStatementController::class, 'index'])->name('financial-statements.index');
+
+            Route::get('/fixed-assets', [FixedAssetController::class, 'index'])->name('fixed-assets.index');
+            Route::post('/fixed-assets', [FixedAssetController::class, 'store'])->name('fixed-assets.store');
+            Route::post('/fixed-assets/depreciate', [FixedAssetController::class, 'runDepreciation'])->name('fixed-assets.depreciate');
+            Route::post('/fixed-assets/{asset}/dispose', [FixedAssetController::class, 'dispose'])->name('fixed-assets.dispose');
+
+            Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
+            Route::post('/loans', [LoanController::class, 'store'])->name('loans.store');
+            Route::post('/loans/{loan}/payments', [LoanController::class, 'storePayment'])->name('loans.payments.store');
+
+            Route::get('/bir', [BirReportController::class, 'index'])->name('bir.index');
 
             // Employees (Fig. 9 & Fig. 10)
             Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
@@ -46,14 +108,58 @@ Route::middleware('auth')->group(function () {
             Route::get('/activity-logs', [EmployeeController::class, 'activityLogs'])->name('activity-logs.index');
         });
 
-        // Cashier Routes (Placeholder para sa Module Build 4 POS)
+        // Cashier Routes
         Route::middleware('role:cashier')->prefix('cashier')->name('cashier.')->group(function () {
-            Route::get('/pos', fn() => view('cashier.pos'))->name('pos');
+            Route::get('/pos', [PosController::class, 'index'])->name('pos');
+            Route::get('/products', [PosController::class, 'products'])->name('products');
+            Route::get('/products/search', [PosController::class, 'search'])->name('products.search');
+            Route::post('/sales', [PosController::class, 'storeSale'])->name('sales.store');
+            Route::post('/sales/sync', [PosController::class, 'syncSales'])->name('sales.sync');
+
+            Route::get('/sales-history', [CashierSalesHistoryController::class, 'index'])->name('sales-history.index');
+
+            Route::get('/refunds', [CashierRefundController::class, 'index'])->name('refunds.index');
+            Route::post('/refunds', [CashierRefundController::class, 'store'])->name('refunds.store');
+
+            Route::get('/expenses', [CashierExpenseController::class, 'index'])->name('expenses.index');
+            Route::post('/expenses', [CashierExpenseController::class, 'store'])->name('expenses.store');
+
+            Route::get('/daily-gross-profit', [CashierReportController::class, 'dailyGrossProfit'])->name('daily-gross-profit.index');
+
+            Route::get('/pending-sync', [CashierPendingSyncController::class, 'index'])->name('pending-sync.index');
+
+            Route::get('/notifications', [CashierNotificationController::class, 'index'])->name('notifications.index');
+            Route::post('/notifications/read-all', [CashierNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+            Route::post('/notifications/{notification}/read', [CashierNotificationController::class, 'markRead'])->name('notifications.read');
         });
 
-        // Checker Routes (Placeholder para sa Module Build 2 Inventory)
+        // Checker Routes
         Route::middleware('role:checker')->prefix('checker')->name('checker.')->group(function () {
-            Route::get('/inventory', fn() => view('checker.inventory'))->name('inventory');
+            Route::get('/inventory', [CheckerDashboardController::class, 'index'])->name('inventory');
+
+            Route::get('/products', [CheckerProductController::class, 'index'])->name('products.index');
+            Route::get('/products/create', [CheckerProductController::class, 'create'])->name('products.create');
+            Route::post('/products', [CheckerProductController::class, 'store'])->name('products.store');
+            Route::get('/products/{product}/edit', [CheckerProductController::class, 'edit'])->name('products.edit');
+            Route::put('/products/{product}', [CheckerProductController::class, 'update'])->name('products.update');
+
+            Route::get('/purchases', [CheckerPurchaseController::class, 'index'])->name('purchases.index');
+            Route::post('/purchases', [CheckerPurchaseController::class, 'store'])->name('purchases.store');
+
+            Route::get('/adjustments', [CheckerAdjustmentController::class, 'index'])->name('adjustments.index');
+            Route::post('/adjustments', [CheckerAdjustmentController::class, 'store'])->name('adjustments.store');
+
+            Route::get('/transfers', [CheckerTransferController::class, 'index'])->name('transfers.index');
+            Route::post('/transfers', [CheckerTransferController::class, 'store'])->name('transfers.store');
+            Route::post('/transfers/{transfer}/receive', [CheckerTransferController::class, 'receive'])->name('transfers.receive');
+
+            Route::get('/inventory-levels', [CheckerInventoryLevelController::class, 'index'])->name('inventory-levels.index');
+            Route::get('/barcodes', [CheckerBarcodeController::class, 'index'])->name('barcodes.index');
+            Route::get('/sync-review', [CheckerSyncReviewController::class, 'index'])->name('sync-review.index');
+
+            Route::get('/notifications', [CheckerNotificationController::class, 'index'])->name('notifications.index');
+            Route::post('/notifications/read-all', [CheckerNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+            Route::post('/notifications/{notification}/read', [CheckerNotificationController::class, 'markRead'])->name('notifications.read');
         });
     });
 });

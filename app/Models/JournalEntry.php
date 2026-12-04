@@ -3,21 +3,45 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class JournalEntry extends Model
 {
     protected $primaryKey = 'entry_id';
+
     public $timestamps = false;
 
-    protected $fillable = ['transaction_id', 'expense_id', 'entry_date', 'description'];
+    protected $fillable = [
+        'transaction_id',
+        'expense_id',
+        'adjustment_id',
+        'asset_id',
+        'loan_id',
+        'loan_payment_id',
+        'payment_id',
+        'refund_id',
+        'entry_number',
+        'entry_date',
+        'description',
+    ];
 
-    public function salesTransaction() {
+    protected $casts = [
+        'entry_date' => 'date',
+    ];
+
+    public function salesTransaction(): BelongsTo
+    {
         return $this->belongsTo(SalesTransaction::class, 'transaction_id');
     }
-    public function expense() {
+
+    public function expense(): BelongsTo
+    {
         return $this->belongsTo(Expense::class, 'expense_id');
     }
-    public function lines() {
+
+    public function lines(): HasMany
+    {
         return $this->hasMany(JournalEntryLine::class, 'entry_id');
     }
 }

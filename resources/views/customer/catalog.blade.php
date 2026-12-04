@@ -444,112 +444,25 @@
     <script>
         const serverProducts = @json($products ?? null);
 
-        const products = Array.isArray(serverProducts) && serverProducts.length > 0 ?
-            serverProducts : [{
-                    name: "Urea Fertilizer 50kg",
-                    category: "Fertilizer",
-                    brand: "RBS Select",
-                    price: 500,
-                    stock: 45,
-                    unit: "bags",
-                    kabacan: 45,
-                    mlang: 20,
-                    label: "UREA",
-                    imageBackground: "from-emerald-50 to-emerald-100",
-                    imageText: "text-emerald-700",
-                },
-                {
-                    name: "Seeds Corn Hybrid",
-                    category: "Seeds",
-                    brand: "AgriGrow",
-                    price: 250,
-                    stock: 12,
-                    unit: "bags",
-                    kabacan: 12,
-                    mlang: 6,
-                    label: "CORN",
-                    imageBackground: "from-yellow-50 to-amber-100",
-                    imageText: "text-amber-700",
-                },
-                {
-                    name: "Pesticide 500ml",
-                    category: "Crop Protection",
-                    brand: "RBS Select",
-                    price: 350,
-                    stock: 8,
-                    unit: "bottles",
-                    kabacan: 8,
-                    mlang: 2,
-                    label: "PEST",
-                    imageBackground: "from-orange-50 to-orange-100",
-                    imageText: "text-orange-700",
-                },
-                {
-                    name: "Complete Feed 50kg",
-                    category: "Feeds",
-                    brand: "AgriGrow",
-                    price: 650,
-                    stock: 45,
-                    unit: "sacks",
-                    kabacan: 30,
-                    mlang: 15,
-                    label: "FEED",
-                    imageBackground: "from-lime-50 to-lime-100",
-                    imageText: "text-lime-700",
-                },
-                {
-                    name: "Organic Fertilizer 25kg",
-                    category: "Fertilizer",
-                    brand: "RBS Select",
-                    price: 400,
-                    stock: 18,
-                    unit: "bags",
-                    kabacan: 12,
-                    mlang: 6,
-                    label: "ORGANIC",
-                    imageBackground: "from-stone-50 to-amber-100",
-                    imageText: "text-stone-700",
-                },
-                {
-                    name: "Insecticide 1L",
-                    category: "Crop Protection",
-                    brand: "AgriGrow",
-                    price: 450,
-                    stock: 30,
-                    unit: "bottles",
-                    kabacan: 20,
-                    mlang: 10,
-                    label: "INSECT",
-                    imageBackground: "from-green-50 to-green-100",
-                    imageText: "text-green-700",
-                },
-                {
-                    name: "Rice Seed 25kg",
-                    category: "Seeds",
-                    brand: "RBS Select",
-                    price: 600,
-                    stock: 55,
-                    unit: "bags",
-                    kabacan: 30,
-                    mlang: 25,
-                    label: "RICE",
-                    imageBackground: "from-teal-50 to-teal-100",
-                    imageText: "text-teal-700",
-                },
-                {
-                    name: "Potting Mix 20kg",
-                    category: "Soil & Media",
-                    brand: "AgriGrow",
-                    price: 280,
-                    stock: 90,
-                    unit: "bags",
-                    kabacan: 60,
-                    mlang: 30,
-                    label: "POTTING",
-                    imageBackground: "from-slate-100 to-slate-200",
-                    imageText: "text-slate-700",
-                },
-            ];
+        const palettePool = [
+            { imageBackground: "from-emerald-50 to-emerald-100", imageText: "text-emerald-700" },
+            { imageBackground: "from-yellow-50 to-amber-100", imageText: "text-amber-700" },
+            { imageBackground: "from-orange-50 to-orange-100", imageText: "text-orange-700" },
+            { imageBackground: "from-lime-50 to-lime-100", imageText: "text-lime-700" },
+            { imageBackground: "from-teal-50 to-teal-100", imageText: "text-teal-700" },
+            { imageBackground: "from-slate-100 to-slate-200", imageText: "text-slate-700" },
+        ];
+
+        function decorateProduct(product, index) {
+            const palette = palettePool[index % palettePool.length];
+            const label = (product.name || "ITEM").split(" ").slice(0, 2).map(function (w) {
+                return w.substring(0, 4).toUpperCase();
+            }).join(" ") || "ITEM";
+
+            return Object.assign({}, product, palette, { label: label });
+        }
+
+        const products = (Array.isArray(serverProducts) ? serverProducts : []).map(decorateProduct);
 
         const pesoFormatter =
             new Intl.NumberFormat("en-PH", {
@@ -826,6 +739,20 @@
             "click",
             hideSidebar
         );
+
+        [...new Set(products.map((p) => p.category).filter(Boolean))].sort().forEach((category) => {
+            const option = document.createElement("option");
+            option.value = category;
+            option.textContent = category;
+            categoryFilter.appendChild(option);
+        });
+
+        [...new Set(products.map((p) => p.brand).filter(Boolean))].sort().forEach((brand) => {
+            const option = document.createElement("option");
+            option.value = brand;
+            option.textContent = brand;
+            brandFilter.appendChild(option);
+        });
 
         renderProducts();
         lucide.createIcons();

@@ -1,1289 +1,1195 @@
-<!doctype html>
-<html lang="en">
+@extends('layouts.cashier')
 
-<head>
-    <meta charset="UTF-8" />
+@section('title', 'Point of Sale')
+@section('heading', 'Point of Sale')
+@section('subheading', 'Process customer purchases with live inventory.')
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+@push('head')
+<style>
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5d1; border-radius: 999px; }
+    .scanner-grid {
+        background-image:
+            linear-gradient(rgba(46, 125, 50, 0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(46, 125, 50, 0.035) 1px, transparent 1px);
+        background-size: 28px 28px;
+    }
+    #barcodeReader {
+        width: 100%;
+        overflow: hidden;
+        border-radius: 0.75rem;
+        background: #0f172a;
+    }
+    #barcodeReader video {
+        width: 100% !important;
+        border-radius: 0.75rem;
+        object-fit: cover;
+    }
+    #barcodeReader img {
+        display: none !important;
+    }
+</style>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+@endpush
 
-    <title>Point of Sale | RPLANTERZ</title>
+@section('content')
+<section id="offlineBanner"
+    class="hidden min-h-[58px] items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 text-amber-800 sm:px-6 lg:px-8">
+    <span class="grid h-9 w-9 flex-none place-items-center rounded-full bg-amber-100">
+        <i data-lucide="refresh-cw" class="h-5 w-5"></i>
+    </span>
+    <p class="text-xs font-semibold sm:text-sm">
+        <strong>You are offline.</strong>
+        Sales will be saved on this device and synced automatically.
+    </p>
+</section>
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        agri: {
-                            50: "#edf8ef",
-                            100: "#d8efdc",
-                            200: "#b5dfbd",
-                            500: "#2e7d32",
-                            600: "#24813a",
-                            700: "#176b31",
-                            800: "#104c29",
-                            900: "#0a3820",
-                        },
-                    },
-
-                    boxShadow: {
-                        card: "0 5px 22px rgba(26, 61, 37, 0.07)",
-                        sidebar: "8px 0 28px rgba(7, 39, 22, 0.14)",
-                    },
-                },
-            },
-        };
-    </script>
-
-    <style>
-        body {
-            min-width: 320px;
-        }
-
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #cbd5d1;
-            border-radius: 999px;
-        }
-
-        .sidebar-scrollbar::-webkit-scrollbar {
-            width: 5px;
-        }
-
-        .sidebar-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 999px;
-        }
-
-        .scanner-grid {
-            background-image:
-                linear-gradient(rgba(46, 125, 50, 0.035) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(46, 125, 50, 0.035) 1px, transparent 1px);
-            background-size: 28px 28px;
-        }
-    </style>
-</head>
-
-<body class="bg-[#f3f6f3] font-sans text-slate-800">
-    @php
-        $currentUser = auth()->user();
-        $displayName = $currentUser?->name ?? 'Maria Cruz';
-        $displayRole = ucfirst(strtolower($currentUser?->role ?? 'Cashier'));
-        $initials =
-            collect(explode(' ', trim($displayName)))
-                ->filter()
-                ->map(fn($part) => strtoupper(substr($part, 0, 1)))
-                ->take(2)
-                ->implode('') ?:
-            'MC';
-    @endphp
-
-    <div class="min-h-screen">
-
-        <!-- Mobile Sidebar Backdrop -->
-        <button id="sidebarBackdrop" type="button" aria-label="Close sidebar"
-            class="fixed inset-0 z-40 hidden bg-slate-950/50 backdrop-blur-sm lg:hidden"></button>
-
-        <!-- Sidebar -->
-        <aside id="sidebar"
-            class="sidebar-scrollbar fixed inset-y-0 left-0 z-50 flex w-[270px] -translate-x-full flex-col overflow-y-auto bg-[#0e472a] text-white shadow-sidebar transition-transform duration-300 lg:translate-x-0">
-            <!-- Brand -->
-            <div class="flex min-h-[84px] items-center gap-3 border-b border-white/10 px-5">
-                <span class="grid h-11 w-11 flex-none place-items-center rounded-full bg-white/10 text-[#8cda9a]">
-                    <i data-lucide="leaf" class="h-7 w-7"></i>
-                </span>
-
-                <span>
-                    <strong class="block text-lg font-extrabold tracking-[0.05em]">
-                        RPLANTERZ
-                    </strong>
-
-                    <small class="mt-1 block text-[11px] text-white/60">
-                        RBS Planterz Agri-Supply
-                    </small>
-                </span>
-
-                <button id="closeSidebar" type="button" aria-label="Close sidebar"
-                    class="ml-auto grid h-9 w-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden">
-                    <i data-lucide="x" class="h-5 w-5"></i>
-                </button>
-            </div>
-
-            <!-- Cashier Menu -->
-            <nav class="flex-1 px-3 pb-6 pt-7">
-                <p class="mb-3 px-3 text-[11px] font-extrabold tracking-[0.15em] text-[#85bd91]">
-                    CASHIER MENU
-                </p>
-
-                <a href="{{ route('cashier.pos') }}"
-                    class="flex min-h-12 items-center gap-3 rounded-lg bg-[#2e7d32] px-4 text-sm font-bold text-white">
-                    <i data-lucide="credit-card" class="h-5 w-5"></i>
-                    Point of Sale
-                </a>
-
-                <a href="#"
-                    class="mt-2 flex min-h-12 items-center gap-3 rounded-lg px-4 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">
-                    <i data-lucide="history" class="h-5 w-5"></i>
-                    Sales History
-                </a>
-
-                <a href="#"
-                    class="mt-1 flex min-h-12 items-center gap-3 rounded-lg px-4 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">
-                    <i data-lucide="rotate-ccw" class="h-5 w-5"></i>
-                    Refunds
-                </a>
-
-                <a href="#"
-                    class="mt-1 flex min-h-12 items-center gap-3 rounded-lg px-4 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">
-                    <i data-lucide="philippine-peso" class="h-5 w-5"></i>
-                    Expenses
-                </a>
-
-                <a href="#"
-                    class="mt-1 flex min-h-12 items-center gap-3 rounded-lg px-4 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">
-                    <i data-lucide="clock-3" class="h-5 w-5"></i>
-                    Daily Gross Profit
-                </a>
-
-                <a href="#"
-                    class="mt-1 flex min-h-12 items-center gap-3 rounded-lg px-4 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">
-                    <i data-lucide="refresh-cw" class="h-5 w-5"></i>
-                    Pending Sync
-
-                    <span
-                        class="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-amber-950">
-                        3
-                    </span>
-                </a>
-
-                <a href="#"
-                    class="mt-1 flex min-h-12 items-center gap-3 rounded-lg px-4 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">
-                    <i data-lucide="message-square-text" class="h-5 w-5"></i>
-                    Notifications
-
-                    <span
-                        class="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-amber-950">
-                        5
-                    </span>
-                </a>
-            </nav>
-
-            <!-- Offline Status -->
-            <div class="p-4">
-                <div class="rounded-xl border border-white/20 bg-white/5 p-4">
-                    <div class="flex items-center gap-3">
-                        <span class="relative flex h-3 w-3">
-                            <span
-                                class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-50"></span>
-
-                            <span class="relative inline-flex h-3 w-3 rounded-full bg-amber-400"></span>
-                        </span>
-
-                        <span>
-                            <strong class="block text-sm">
-                                Working offline
-                            </strong>
-
-                            <small class="mt-1 block text-[11px] text-white/55">
-                                3 sales waiting to sync
-                            </small>
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Main Application -->
-        <div class="min-h-screen lg:ml-[270px]">
-
-            <!-- Header -->
-            <header
-                class="sticky top-0 z-30 flex min-h-[84px] items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-                <button id="openSidebar" type="button" aria-label="Open sidebar"
-                    class="mr-3 grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-700 lg:hidden">
-                    <i data-lucide="menu" class="h-5 w-5"></i>
-                </button>
-
+<main class="p-4 sm:p-6">
+    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(440px,1fr)]">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
+            <div class="flex items-start justify-between gap-4">
                 <div>
-                    <h1 class="text-xl font-extrabold text-slate-900 sm:text-2xl">
-                        Point of Sale
-                    </h1>
+                    <p class="text-[11px] font-extrabold uppercase tracking-[0.15em] text-agri-600">Product Entry</p>
+                    <h2 class="mt-2 text-xl font-extrabold text-slate-900">Scan or search a product</h2>
+                </div>
+                <span id="productCatalogCount" class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-500">
+                    0 products
+                </span>
+            </div>
 
-                    <p class="mt-1 text-xs text-slate-500 sm:text-sm">
-                        Process customer purchases.
+            <div class="mt-6 rounded-xl border border-slate-200 bg-[#f8faf8] p-4">
+                <div class="mb-3 flex flex-wrap items-center gap-2">
+                    <span class="rounded-full bg-agri-50 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-agri-700">
+                        In-app camera scanner
+                    </span>
+                    <span id="usbScannerStatus"
+                        class="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
+                        USB scanner optional
+                    </span>
+                </div>
+
+                <div class="scanner-grid relative flex min-h-[240px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-agri-200 bg-white px-4 text-center">
+                    <span class="absolute left-5 top-5 h-8 w-8 border-l-2 border-t-2 border-agri-700"></span>
+                    <span class="absolute right-5 top-5 h-8 w-8 border-r-2 border-t-2 border-agri-700"></span>
+                    <span class="absolute bottom-5 left-5 h-8 w-8 border-b-2 border-l-2 border-agri-700"></span>
+                    <span class="absolute bottom-5 right-5 h-8 w-8 border-b-2 border-r-2 border-agri-700"></span>
+
+                    <span class="grid h-16 w-16 place-items-center rounded-full bg-agri-50 text-agri-600">
+                        <i data-lucide="camera" class="h-8 w-8"></i>
+                    </span>
+                    <h3 class="mt-5 text-lg font-bold text-slate-800">Scan with camera</h3>
+                    <p class="mt-2 max-w-md text-sm text-slate-500">
+                        Use your laptop webcam or phone camera to scan product barcodes. Works on desktop and mobile browsers.
                     </p>
                 </div>
 
-                <div class="ml-auto flex items-center gap-2 sm:gap-3">
-                    <span class="hidden rounded-full bg-agri-50 px-4 py-2 text-xs font-bold text-agri-700 md:block">
-                        Kabacan Branch
-                    </span>
-
-                    <span
-                        class="hidden items-center gap-2 rounded-full bg-amber-50 px-4 py-2 text-xs font-bold text-amber-700 sm:flex">
-                        <span class="h-2 w-2 rounded-full bg-amber-500"></span>
-                        Offline · 3 pending sync
-                    </span>
-
-                    <button type="button" aria-label="Notifications"
-                        class="relative grid h-10 w-10 place-items-center rounded-full border border-slate-200 text-slate-600">
-                        <i data-lucide="bell" class="h-5 w-5"></i>
-
-                        <span
-                            class="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
-                            5
-                        </span>
-                    </button>
-
-                    <div class="flex items-center gap-3 rounded-lg">
-                        <span
-                            class="grid h-10 w-10 place-items-center rounded-full bg-agri-100 text-xs font-extrabold text-agri-700">
-                            {{ $initials }}
-                        </span>
-
-                        <span class="hidden text-left sm:block">
-                            <strong class="block text-xs text-slate-800">
-                                {{ $displayName }}
-                            </strong>
-
-                            <small class="mt-1 block text-[10px] text-slate-500">
-                                {{ $displayRole }}
-                            </small>
-                        </span>
-                    </div>
-
-                    <button id="cashierLogoutButton" type="button"
-                            class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">
-                            Log Out
-                    </button>
-                </div>
-            </header>
-
-            @if (session('success'))
-                <div
-                    class="mx-4 mt-4 rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-xs font-semibold text-green-700 sm:mx-6 sm:text-sm">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            <!-- Offline Warning -->
-            <section
-                class="flex min-h-[58px] items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 text-amber-800 sm:px-6 lg:px-8">
-                <span class="grid h-9 w-9 flex-none place-items-center rounded-full bg-amber-100">
-                    <i data-lucide="refresh-cw" class="h-5 w-5"></i>
-                </span>
-
-                <p class="text-xs font-semibold sm:text-sm">
-                    <strong>You are offline.</strong>
-                    Sales will be saved on this device and synced automatically.
-                </p>
-
-                <small class="ml-auto hidden text-xs text-amber-700 md:block">
-                    Last online: 10:42 AM
-                </small>
-            </section>
-
-            <!-- POS Workspace -->
-            <main class="p-4 sm:p-6">
-
-                <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(440px,1fr)]">
-
-                    <!-- Product Entry Panel -->
-                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
-                        <!-- Heading -->
-                        <div class="flex items-start justify-between gap-4">
-                            <div>
-                                <p class="text-[11px] font-extrabold uppercase tracking-[0.15em] text-agri-600">
-                                    Product Entry
-                                </p>
-
-                                <h2 class="mt-2 text-xl font-extrabold text-slate-900">
-                                    Scan or search a product
-                                </h2>
-                            </div>
-
-                            <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-500">
-                                1,248 products
-                            </span>
-                        </div>
-
-                        <!-- Scanner -->
-                        <div class="mt-6 rounded-xl border border-slate-200 bg-[#f8faf8] p-4">
-                            <div
-                                class="scanner-grid relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-agri-200 bg-white">
-                                <!-- Scanner Corners -->
-                                <span
-                                    class="absolute left-5 top-5 h-8 w-8 border-l-2 border-t-2 border-agri-700"></span>
-
-                                <span
-                                    class="absolute right-5 top-5 h-8 w-8 border-r-2 border-t-2 border-agri-700"></span>
-
-                                <span
-                                    class="absolute bottom-5 left-5 h-8 w-8 border-b-2 border-l-2 border-agri-700"></span>
-
-                                <span
-                                    class="absolute bottom-5 right-5 h-8 w-8 border-b-2 border-r-2 border-agri-700"></span>
-
-                                <span class="grid h-16 w-16 place-items-center rounded-full bg-agri-50 text-agri-600">
-                                    <i data-lucide="camera" class="h-8 w-8"></i>
-                                </span>
-
-                                <h3 class="mt-5 text-lg font-bold text-slate-800">
-                                    Camera barcode scanner
-                                </h3>
-
-                                <p class="mt-2 text-sm text-slate-500">
-                                    Use your device camera to scan a product barcode.
-                                </p>
-                            </div>
-
-                            <button id="startScanner" type="button"
-                                class="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-agri-500 text-sm font-bold text-white transition hover:bg-agri-600">
-                                <i data-lucide="camera" class="h-5 w-5"></i>
-                                Start Scan
-                            </button>
-                        </div>
-
-                        <!-- Divider -->
-                        <div class="my-6 flex items-center gap-4">
-                            <span class="h-px flex-1 bg-slate-200"></span>
-
-                            <span class="text-xs font-bold uppercase text-slate-400">
-                                or
-                            </span>
-
-                            <span class="h-px flex-1 bg-slate-200"></span>
-                        </div>
-
-                        <!-- Product Search -->
-                        <form id="productSearchForm">
-                            <label for="productSearch" class="mb-2 block text-sm font-bold text-slate-700">
-                                Search or enter barcode manually
-                            </label>
-
-                            <div class="flex flex-col gap-3 sm:flex-row">
-                                <div class="relative flex-1">
-                                    <i data-lucide="search"
-                                        class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"></i>
-
-                                    <input id="productSearch" type="text" placeholder="Product name or barcode"
-                                        class="h-12 w-full rounded-lg border border-slate-300 bg-white pl-12 pr-4 text-sm outline-none transition focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
-                                </div>
-
-                                <button type="submit"
-                                    class="h-12 rounded-lg bg-agri-100 px-6 text-sm font-bold text-agri-800 transition hover:bg-agri-200">
-                                    Add Product
-                                </button>
-                            </div>
-
-                            <p class="mt-2 text-xs text-slate-400">
-                                Press Enter to add the exact barcode match.
-                            </p>
-                        </form>
-
-                        <!-- Demo Products -->
-                        <div class="mt-6">
-                            <div class="flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-slate-700">
-                                    Quick products
-                                </h3>
-
-                                <span class="text-xs text-slate-400">
-                                    Select to add
-                                </span>
-                            </div>
-
-                            <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                <button type="button" data-product-id="fertilizer"
-                                    class="quick-product rounded-xl border border-slate-200 p-4 text-left transition hover:border-agri-300 hover:bg-agri-50">
-                                    <strong class="block text-sm text-slate-800">
-                                        Complete Fertilizer
-                                    </strong>
-
-                                    <span class="mt-1 block text-xs text-slate-500">
-                                        14-14-14 · 50 kg
-                                    </span>
-
-                                    <span class="mt-3 block text-sm font-extrabold text-agri-700">
-                                        ₱1,680.00
-                                    </span>
-                                </button>
-
-                                <button type="button" data-product-id="corn"
-                                    class="quick-product rounded-xl border border-slate-200 p-4 text-left transition hover:border-agri-300 hover:bg-agri-50">
-                                    <strong class="block text-sm text-slate-800">
-                                        Hybrid Corn Seeds
-                                    </strong>
-
-                                    <span class="mt-1 block text-xs text-slate-500">
-                                        5 kg pack
-                                    </span>
-
-                                    <span class="mt-3 block text-sm font-extrabold text-agri-700">
-                                        ₱1,250.00
-                                    </span>
-                                </button>
-
-                                <button type="button" data-product-id="herbicide"
-                                    class="quick-product rounded-xl border border-slate-200 p-4 text-left transition hover:border-agri-300 hover:bg-agri-50">
-                                    <strong class="block text-sm text-slate-800">
-                                        Herbicide 480SL
-                                    </strong>
-
-                                    <span class="mt-1 block text-xs text-slate-500">
-                                        1 liter bottle
-                                    </span>
-
-                                    <span class="mt-3 block text-sm font-extrabold text-agri-700">
-                                        ₱385.00
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Quick Tip -->
-                        <div class="mt-6 border-l-4 border-agri-500 bg-[#f4f8f4] p-4">
-                            <strong class="block text-sm text-slate-700">
-                                Quick tip
-                            </strong>
-
-                            <p class="mt-1 text-xs leading-5 text-slate-500">
-                                You can use a USB barcode scanner at any time. Keep this
-                                field selected and scan the product.
-                            </p>
-                        </div>
-                    </section>
-
-                    <!-- Cart Panel -->
-                    <aside
-                        class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-[108px]">
-                        <!-- Cart Header -->
-                        <div class="flex min-h-[86px] items-center justify-between border-b border-slate-200 px-5">
-                            <div>
-                                <p class="text-[11px] font-extrabold uppercase tracking-[0.15em] text-agri-600">
-                                    Current Sale
-                                </p>
-
-                                <div class="mt-2 flex items-center gap-2">
-                                    <h2 class="text-xl font-extrabold text-slate-900">
-                                        Cart
-                                    </h2>
-
-                                    <span id="cartCount"
-                                        class="grid h-7 min-w-7 place-items-center rounded-full bg-agri-50 px-2 text-xs font-extrabold text-agri-700">
-                                        0
-                                    </span>
-                                </div>
-                            </div>
-
-                            <button id="clearCartButton" type="button"
-                                class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50">
-                                <i data-lucide="trash-2" class="h-4 w-4"></i>
-                                Clear Cart
-                            </button>
-                        </div>
-
-                        <!-- Cart Items -->
-                        <div id="cartItems"
-                            class="custom-scrollbar max-h-[430px] divide-y divide-slate-200 overflow-y-auto"></div>
-
-                        <!-- Empty Cart -->
-                        <div id="emptyCart"
-                            class="hidden min-h-[260px] flex-col items-center justify-center p-8 text-center">
-                            <span class="grid h-16 w-16 place-items-center rounded-full bg-slate-100 text-slate-400">
-                                <i data-lucide="shopping-cart" class="h-8 w-8"></i>
-                            </span>
-
-                            <h3 class="mt-4 text-lg font-bold text-slate-700">
-                                Your cart is empty
-                            </h3>
-
-                            <p class="mt-2 text-sm text-slate-500">
-                                Scan or search for a product to begin a sale.
-                            </p>
-                        </div>
-
-                        <!-- Payment Area -->
-                        <div class="border-t border-slate-200 bg-[#fbfcfb] p-5">
-
-                            <!-- Total -->
-                            <div class="flex items-end justify-between gap-4">
-                                <div>
-                                    <p class="text-xs font-extrabold uppercase tracking-[0.12em] text-agri-700">
-                                        Total Amount Due
-                                    </p>
-
-                                    <strong id="totalAmount"
-                                        class="mt-2 block text-3xl font-extrabold text-[#064d2a]">
-                                        ₱0.00
-                                    </strong>
-                                </div>
-
-                                <span id="totalItems" class="text-xs font-semibold text-slate-400">
-                                    0 items
-                                </span>
-                            </div>
-
-                            <!-- Payment Type -->
-                            <div class="mt-5">
-                                <p class="mb-2 text-sm font-bold text-slate-700">
-                                    Payment type
-                                </p>
-
-                                <div class="grid grid-cols-2 gap-3">
-                                    <button id="cashPaymentButton" type="button"
-                                        class="payment-button flex h-12 items-center justify-center gap-2 rounded-lg border-2 border-agri-500 bg-agri-50 text-sm font-bold text-agri-700"
-                                        data-payment="cash">
-                                        <i data-lucide="philippine-peso" class="h-5 w-5"></i>
-                                        Cash
-                                    </button>
-
-                                    <button id="accountPaymentButton" type="button"
-                                        class="payment-button flex h-12 items-center justify-center gap-2 rounded-lg border-2 border-slate-200 bg-white text-sm font-bold text-slate-600"
-                                        data-payment="account">
-                                        <i data-lucide="user-round" class="h-5 w-5"></i>
-                                        On Account
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Cash Payment Fields -->
-                            <div id="cashPaymentFields" class="mt-5">
-                                <label for="cashTendered" class="mb-2 block text-sm font-bold text-slate-700">
-                                    Cash Tendered
-                                </label>
-
-                                <div class="grid gap-3 sm:grid-cols-2">
-                                    <div class="relative">
-                                        <span
-                                            class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">
-                                            ₱
-                                        </span>
-
-                                        <input id="cashTendered" type="number" min="0" step="0.01"
-                                            value="6000"
-                                            class="h-12 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-4 text-sm font-bold outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
-                                    </div>
-
-                                    <div class="flex h-12 items-center justify-between rounded-lg bg-agri-50 px-4">
-                                        <span class="text-xs font-semibold text-slate-500">
-                                            Change
-                                        </span>
-
-                                        <strong id="changeAmount" class="text-sm text-agri-700">
-                                            ₱0.00
-                                        </strong>
-                                    </div>
-                                </div>
-
-                                <p id="cashWarning" class="mt-2 hidden text-xs font-semibold text-red-600">
-                                    The cash tendered is less than the total amount due.
-                                </p>
-                            </div>
-
-                            <!-- Account Payment Fields -->
-                            <div id="accountPaymentFields" class="mt-5 hidden">
-                                <label for="customerName" class="mb-2 block text-sm font-bold text-slate-700">
-                                    Customer account
-                                </label>
-
-                                <div class="relative">
-                                    <i data-lucide="user-round"
-                                        class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"></i>
-
-                                    <input id="customerName" type="text" placeholder="Search customer name"
-                                        class="h-12 w-full rounded-lg border border-slate-300 bg-white pl-12 pr-4 text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
-                                </div>
-                            </div>
-
-                            <!-- Confirm Sale -->
-                            <button id="confirmSaleButton" type="button"
-                                class="mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-lg bg-agri-500 text-sm font-bold text-white transition hover:bg-agri-600 disabled:cursor-not-allowed disabled:opacity-50">
-                                Confirm Sale
-                                <i data-lucide="arrow-right" class="h-5 w-5"></i>
-                            </button>
-
-                            <p
-                                class="mt-3 flex items-center justify-center gap-2 text-center text-[11px] text-slate-400">
-                                <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
-                                This sale will be saved to this device until you are online.
-                            </p>
-                        </div>
-                    </aside>
-                </div>
-            </main>
-        </div>
-    </div>
-
-    <!-- Scanner Modal -->
-    <div id="scannerModal"
-        class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-        <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-xl font-extrabold text-slate-900">
-                        Barcode Scanner
-                    </h2>
-
-                    <p class="mt-1 text-sm text-slate-500">
-                        Camera integration placeholder
-                    </p>
-                </div>
-
-                <button id="closeScanner" type="button" aria-label="Close scanner"
-                    class="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600">
-                    <i data-lucide="x" class="h-5 w-5"></i>
+                <button id="openScannerButton" type="button"
+                    class="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-agri-500 text-sm font-bold text-white transition hover:bg-agri-600">
+                    <i data-lucide="camera" class="h-5 w-5"></i>
+                    Open Camera Scanner
                 </button>
-            </div>
 
-            <div
-                class="mt-5 flex min-h-[300px] flex-col items-center justify-center rounded-xl bg-slate-900 text-white">
-                <i data-lucide="camera" class="h-14 w-14 text-white/70"></i>
-
-                <p class="mt-4 text-sm text-white/70">
-                    Connect this section to your barcode camera library.
+                <p class="mt-3 text-center text-[11px] text-slate-400">
+                    USB handheld scanners still work if plugged in — keep the search box focused and scan.
                 </p>
             </div>
-        </div>
-    </div>
 
-    <!-- Sale Success Modal -->
-    <div id="successModal"
-        class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-        <div class="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
-            <span class="mx-auto grid h-20 w-20 place-items-center rounded-full bg-green-50 text-green-600">
-                <i data-lucide="circle-check" class="h-11 w-11"></i>
-            </span>
+            <div class="my-6 flex items-center gap-4">
+                <span class="h-px flex-1 bg-slate-200"></span>
+                <span class="text-xs font-bold uppercase text-slate-400">or</span>
+                <span class="h-px flex-1 bg-slate-200"></span>
+            </div>
 
-            <h2 class="mt-5 text-2xl font-extrabold text-slate-900">
-                Sale Completed
-            </h2>
+            <form id="productSearchForm">
+                <label for="productSearch" class="mb-2 block text-sm font-bold text-slate-700">
+                    Search or enter barcode manually
+                </label>
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <div class="relative flex-1">
+                        <i data-lucide="search"
+                            class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"></i>
+                        <input id="productSearch" type="text" autofocus
+                            placeholder="Product name or barcode"
+                            class="h-12 w-full rounded-lg border border-slate-300 bg-white pl-12 pr-4 text-sm outline-none transition focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                    </div>
+                    <button type="submit"
+                        class="h-12 rounded-lg bg-agri-100 px-6 text-sm font-bold text-agri-800 transition hover:bg-agri-200">
+                        Add Product
+                    </button>
+                </div>
+                <p id="searchFeedback" class="mt-2 text-xs text-slate-400">
+                    Press Enter to add the exact barcode match. USB scanners type into this field automatically.
+                </p>
+            </form>
 
-            <p class="mt-2 text-sm leading-6 text-slate-500">
-                The transaction was saved successfully and will be synchronized
-                when the system is online.
-            </p>
-
-            <strong id="receiptTotal" class="mt-5 block text-2xl text-agri-700">
-                ₱0.00
-            </strong>
-
-            <button id="newSaleButton" type="button"
-                class="mt-6 h-12 w-full rounded-lg bg-agri-500 text-sm font-bold text-white hover:bg-agri-600">
-                Start New Sale
-            </button>
-        </div>
-    </div>
-
-    <div id="cashierLogoutModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-        <section role="dialog" aria-modal="true" aria-labelledby="cashierLogoutTitle" class="w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
-            <span class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-amber-50 text-amber-600"><i data-lucide="receipt" class="h-8 w-8"></i></span>
-            <h2 id="cashierLogoutTitle" class="mt-5 text-2xl font-extrabold text-slate-900">Clocking out already?</h2>
-            <p class="mt-3 text-sm leading-6 text-slate-600">Wrap up your sales and make sure pending transactions are saved before you leave the counter.</p>
-            <div class="mt-6 grid gap-3 sm:grid-cols-2">
-                <button id="cancelCashierLogout" type="button" class="h-11 rounded-xl border border-slate-300 text-sm font-bold text-slate-700">Back to checkout</button>
-                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" class="h-11 w-full rounded-xl bg-amber-600 text-sm font-bold text-white hover:bg-amber-700">End my shift</button></form>
+            <div class="mt-6">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-slate-700">Quick products</h3>
+                    <span class="text-xs text-slate-400">In-stock items</span>
+                </div>
+                <div id="quickProducts" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
             </div>
         </section>
+
+        <aside class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-[108px]">
+            <div class="flex min-h-[86px] items-center justify-between border-b border-slate-200 px-5">
+                <div>
+                    <p class="text-[11px] font-extrabold uppercase tracking-[0.15em] text-agri-600">Current Sale</p>
+                    <div class="mt-2 flex items-center gap-2">
+                        <h2 class="text-xl font-extrabold text-slate-900">Cart</h2>
+                        <span id="cartCount"
+                            class="grid h-7 min-w-7 place-items-center rounded-full bg-agri-50 px-2 text-xs font-extrabold text-agri-700">0</span>
+                    </div>
+                </div>
+                <button id="clearCartButton" type="button"
+                    class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50">
+                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                    Clear Cart
+                </button>
+            </div>
+
+            <div id="cartItems" class="custom-scrollbar max-h-[430px] divide-y divide-slate-200 overflow-y-auto"></div>
+
+            <div id="emptyCart" class="flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
+                <span class="grid h-16 w-16 place-items-center rounded-full bg-slate-100 text-slate-400">
+                    <i data-lucide="shopping-cart" class="h-8 w-8"></i>
+                </span>
+                <h3 class="mt-4 text-lg font-bold text-slate-700">Your cart is empty</h3>
+                <p class="mt-2 text-sm text-slate-500">Scan or search for a product to begin a sale.</p>
+            </div>
+
+            <div class="border-t border-slate-200 bg-[#fbfcfb] p-5">
+                <div class="flex items-end justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-extrabold uppercase tracking-[0.12em] text-agri-700">Total Amount Due</p>
+                        <strong id="totalAmount" class="mt-2 block text-3xl font-extrabold text-[#064d2a]">₱0.00</strong>
+                    </div>
+                    <span id="totalItems" class="text-xs font-semibold text-slate-400">0 items</span>
+                </div>
+
+                <div class="mt-5">
+                    <p class="mb-2 text-sm font-bold text-slate-700">Payment type</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" data-payment="cash"
+                            class="payment-button flex h-12 items-center justify-center gap-2 rounded-lg border-2 border-agri-500 bg-agri-50 text-sm font-bold text-agri-700">
+                            <i data-lucide="philippine-peso" class="h-5 w-5"></i>
+                            Cash
+                        </button>
+                        <button type="button" data-payment="account"
+                            class="payment-button flex h-12 items-center justify-center gap-2 rounded-lg border-2 border-slate-200 bg-white text-sm font-bold text-slate-600">
+                            <i data-lucide="user-round" class="h-5 w-5"></i>
+                            On Account
+                        </button>
+                    </div>
+                </div>
+
+                <div id="cashPaymentFields" class="mt-5">
+                    <label for="cashTendered" class="mb-2 block text-sm font-bold text-slate-700">Cash Tendered</label>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">₱</span>
+                            <input id="cashTendered" type="number" min="0" step="0.01" value="0"
+                                class="h-12 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-4 text-sm font-bold outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                        </div>
+                        <div class="flex h-12 items-center justify-between rounded-lg bg-agri-50 px-4">
+                            <span class="text-xs font-semibold text-slate-500">Change</span>
+                            <strong id="changeAmount" class="text-sm text-agri-700">₱0.00</strong>
+                        </div>
+                    </div>
+                    <p id="cashWarning" class="mt-2 hidden text-xs font-semibold text-red-600">
+                        The cash tendered is less than the total amount due.
+                    </p>
+                </div>
+
+                <div id="accountPaymentFields" class="mt-5 hidden">
+                    <label for="customerName" class="mb-2 block text-sm font-bold text-slate-700">Customer account</label>
+                    <input id="customerName" type="text" placeholder="Customer full name"
+                        class="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                    <input id="customerContact" type="text" placeholder="Contact number (optional)"
+                        class="mt-3 h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                </div>
+
+                <button id="confirmSaleButton" type="button" disabled
+                    class="mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-lg bg-agri-500 text-sm font-bold text-white transition hover:bg-agri-600 disabled:cursor-not-allowed disabled:opacity-50">
+                    Confirm Sale
+                    <i data-lucide="arrow-right" class="h-5 w-5"></i>
+                </button>
+                <p id="saleStatusHint" class="mt-3 text-center text-[11px] text-slate-400">
+                    Connected to live inventory for {{ $branch?->branch_name ?? 'your branch' }}.
+                </p>
+            </div>
+        </aside>
     </div>
+</main>
 
-    <script>
+<div id="scannerModal"
+    class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-xl rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-agri-500">Barcode Scanner</p>
+                <h2 class="mt-1 text-xl font-extrabold text-slate-900">Camera scan</h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    Point your webcam or phone camera at the product barcode.
+                </p>
+            </div>
+            <button id="closeScannerButton" type="button" aria-label="Close scanner"
+                class="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600">
+                <i data-lucide="x" class="h-5 w-5"></i>
+            </button>
+        </div>
+
+        <div class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+            <label class="block">
+                <span class="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Camera</span>
+                <select id="cameraSelect"
+                    class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-agri-500">
+                    <option value="">Detecting cameras...</option>
+                </select>
+            </label>
+            <div class="flex items-end gap-2">
+                <button id="startCameraButton" type="button"
+                    class="h-11 flex-1 rounded-lg bg-agri-500 px-4 text-sm font-bold text-white hover:bg-agri-600 sm:flex-none">
+                    Start
+                </button>
+                <button id="stopCameraButton" type="button"
+                    class="h-11 flex-1 rounded-lg border border-slate-300 px-4 text-sm font-bold text-slate-600 hover:bg-slate-50 sm:flex-none"
+                    disabled>
+                    Stop
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+            <div id="barcodeReader" class="min-h-[280px]"></div>
+        </div>
+
+        <p id="scannerStatus" class="mt-3 text-sm font-semibold text-slate-500">
+            Camera is idle. Tap Start to begin scanning.
+        </p>
+        <p class="mt-2 text-xs text-slate-400">
+            Tip: on phones, choose the rear camera for better barcode focus. HTTPS/localhost is required for camera access.
+        </p>
+    </div>
+</div>
+
+<div id="successModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
+        <span class="mx-auto grid h-20 w-20 place-items-center rounded-full bg-green-50 text-green-600">
+            <i data-lucide="circle-check" class="h-11 w-11"></i>
+        </span>
+        <h2 class="mt-5 text-2xl font-extrabold text-slate-900">Sale Completed</h2>
+        <p id="successMessage" class="mt-2 text-sm leading-6 text-slate-500">
+            The transaction was saved successfully.
+        </p>
+        <p id="receiptNumber" class="mt-3 text-xs font-bold text-slate-500"></p>
+        <strong id="receiptTotal" class="mt-5 block text-2xl text-agri-700">₱0.00</strong>
+        <button id="newSaleButton" type="button"
+            class="mt-6 h-12 w-full rounded-lg bg-agri-500 text-sm font-bold text-white hover:bg-agri-600">
+            Start New Sale
+        </button>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+(function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const routes = {
+        products: @json(route('cashier.products')),
+        search: @json(route('cashier.products.search')),
+        storeSale: @json(route('cashier.sales.store')),
+        syncSales: @json(route('cashier.sales.sync')),
+    };
+
+    let products = @json($products);
+    let cart = [];
+    let selectedPaymentType = 'cash';
+    let isSubmitting = false;
+    let html5QrCode = null;
+    let isScannerRunning = false;
+    let lastScannedCode = '';
+    let lastScannedAt = 0;
+    let isResolvingScan = false;
+    let usbInputBuffer = '';
+    let usbInputStartedAt = 0;
+
+    const pesoFormatter = new Intl.NumberFormat('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+        minimumFractionDigits: 2,
+    });
+
+    const ui = {
+        offlineBanner: document.getElementById('offlineBanner'),
+        productCatalogCount: document.getElementById('productCatalogCount'),
+        quickProducts: document.getElementById('quickProducts'),
+        productSearchForm: document.getElementById('productSearchForm'),
+        productSearch: document.getElementById('productSearch'),
+        searchFeedback: document.getElementById('searchFeedback'),
+        cartItems: document.getElementById('cartItems'),
+        emptyCart: document.getElementById('emptyCart'),
+        cartCount: document.getElementById('cartCount'),
+        totalItems: document.getElementById('totalItems'),
+        totalAmount: document.getElementById('totalAmount'),
+        cashTendered: document.getElementById('cashTendered'),
+        changeAmount: document.getElementById('changeAmount'),
+        cashWarning: document.getElementById('cashWarning'),
+        clearCartButton: document.getElementById('clearCartButton'),
+        confirmSaleButton: document.getElementById('confirmSaleButton'),
+        cashPaymentFields: document.getElementById('cashPaymentFields'),
+        accountPaymentFields: document.getElementById('accountPaymentFields'),
+        customerName: document.getElementById('customerName'),
+        customerContact: document.getElementById('customerContact'),
+        successModal: document.getElementById('successModal'),
+        successMessage: document.getElementById('successMessage'),
+        receiptNumber: document.getElementById('receiptNumber'),
+        receiptTotal: document.getElementById('receiptTotal'),
+        saleStatusHint: document.getElementById('saleStatusHint'),
+        openScannerButton: document.getElementById('openScannerButton'),
+        closeScannerButton: document.getElementById('closeScannerButton'),
+        scannerModal: document.getElementById('scannerModal'),
+        cameraSelect: document.getElementById('cameraSelect'),
+        startCameraButton: document.getElementById('startCameraButton'),
+        stopCameraButton: document.getElementById('stopCameraButton'),
+        scannerStatus: document.getElementById('scannerStatus'),
+        usbScannerStatus: document.getElementById('usbScannerStatus'),
+    };
+
+    function escapeHtml(value) {
+        return String(value)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#39;');
+    }
+
+    function productMap() {
+        const map = {};
+        products.forEach(function (product) {
+            map[String(product.product_id)] = product;
+        });
+        return map;
+    }
+
+    function setProducts(nextProducts) {
+        products = Array.isArray(nextProducts) ? nextProducts : [];
+        ui.productCatalogCount.textContent = products.length + ' products';
+        renderQuickProducts();
+        if (typeof cacheProductsForOffline === 'function') {
+            cacheProductsForOffline(products).catch(function () {});
+        }
+    }
+
+    function renderQuickProducts() {
+        const inStock = products.filter(function (product) {
+            return product.stock > 0;
+        }).slice(0, 9);
+
+        if (inStock.length === 0) {
+            ui.quickProducts.innerHTML = `
+                <div class="sm:col-span-2 lg:col-span-3 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+                    No in-stock products available for this branch.
+                </div>
+            `;
+            return;
+        }
+
+        ui.quickProducts.innerHTML = inStock.map(function (product) {
+            return `
+                <button type="button" data-product-id="${product.product_id}"
+                    class="quick-product rounded-xl border border-slate-200 p-4 text-left transition hover:border-agri-300 hover:bg-agri-50">
+                    <strong class="block text-sm text-slate-800">${escapeHtml(product.name)}</strong>
+                    <span class="mt-1 block text-xs text-slate-500">${escapeHtml(product.description || product.unit || '')}</span>
+                    <span class="mt-3 block text-sm font-extrabold text-agri-700">${pesoFormatter.format(product.price)}</span>
+                    <span class="mt-1 block text-[11px] ${product.lowStock ? 'text-amber-600 font-bold' : 'text-slate-400'}">
+                        Stock: ${product.stock}
+                    </span>
+                </button>
+            `;
+        }).join('');
+
         lucide.createIcons();
-        const cashierLogoutModal = document.getElementById("cashierLogoutModal");
-        document.getElementById("cashierLogoutButton").addEventListener("click", () => {
-            cashierLogoutModal.classList.remove("hidden");
-            cashierLogoutModal.classList.add("flex");
+    }
+
+    function calculateTotal() {
+        return cart.reduce(function (total, item) {
+            return total + item.price * item.quantity;
+        }, 0);
+    }
+
+    function calculateTotalItems() {
+        return cart.reduce(function (total, item) {
+            return total + item.quantity;
+        }, 0);
+    }
+
+    function updateConfirmButton() {
+        const total = calculateTotal();
+        const cash = Number(ui.cashTendered.value) || 0;
+
+        if (isSubmitting || cart.length === 0) {
+            ui.confirmSaleButton.disabled = true;
+            return;
+        }
+
+        if (selectedPaymentType === 'cash' && cash < total) {
+            ui.confirmSaleButton.disabled = true;
+            return;
+        }
+
+        if (selectedPaymentType === 'account' && !ui.customerName.value.trim()) {
+            ui.confirmSaleButton.disabled = true;
+            return;
+        }
+
+        ui.confirmSaleButton.disabled = false;
+    }
+
+    function calculateChange() {
+        const total = calculateTotal();
+        const cash = Number(ui.cashTendered.value) || 0;
+        const change = cash - total;
+
+        ui.changeAmount.textContent = pesoFormatter.format(Math.max(change, 0));
+
+        if (selectedPaymentType === 'cash' && cart.length > 0 && cash < total) {
+            ui.cashWarning.classList.remove('hidden');
+        } else {
+            ui.cashWarning.classList.add('hidden');
+        }
+
+        updateConfirmButton();
+    }
+
+    function renderCart() {
+        const total = calculateTotal();
+        const itemCount = calculateTotalItems();
+
+        ui.cartCount.textContent = itemCount;
+        ui.totalItems.textContent = itemCount + (itemCount === 1 ? ' item' : ' items');
+        ui.totalAmount.textContent = pesoFormatter.format(total);
+        ui.cartItems.innerHTML = '';
+
+        if (cart.length === 0) {
+            ui.cartItems.classList.add('hidden');
+            ui.emptyCart.classList.remove('hidden');
+            ui.emptyCart.classList.add('flex');
+        } else {
+            ui.cartItems.classList.remove('hidden');
+            ui.emptyCart.classList.add('hidden');
+            ui.emptyCart.classList.remove('flex');
+        }
+
+        cart.forEach(function (product) {
+            const productTotal = product.price * product.quantity;
+            const article = document.createElement('article');
+            article.className = 'p-5';
+            article.innerHTML = `
+                <div class="flex items-start gap-4">
+                    <div class="min-w-0 flex-1">
+                        <strong class="block text-sm font-extrabold text-slate-800 sm:text-base">${escapeHtml(product.name)}</strong>
+                        <p class="mt-1 text-xs text-slate-500">${escapeHtml(product.description || '')}</p>
+                        ${product.lowStock ? `<span class="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Low stock · ${product.stock} left</span>` : ''}
+                    </div>
+                    <button type="button" data-remove-id="${product.product_id}"
+                        class="remove-product grid h-8 w-8 flex-none place-items-center rounded-full bg-slate-50 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+                <div class="mt-4 flex items-end justify-between gap-4">
+                    <div class="flex h-10 items-center overflow-hidden rounded-lg border border-slate-300">
+                        <button type="button" data-decrease-id="${product.product_id}"
+                            class="decrease-quantity grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100">
+                            <i data-lucide="minus" class="h-4 w-4"></i>
+                        </button>
+                        <span class="grid h-full min-w-11 place-items-center border-x border-slate-300 px-3 text-sm font-extrabold text-slate-800">${product.quantity}</span>
+                        <button type="button" data-increase-id="${product.product_id}"
+                            class="increase-quantity grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100">
+                            <i data-lucide="plus" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                    <div class="text-right">
+                        <small class="block text-[10px] text-slate-400">${pesoFormatter.format(product.price)} each</small>
+                        <strong class="mt-1 block text-lg text-slate-900">${pesoFormatter.format(productTotal)}</strong>
+                    </div>
+                </div>
+            `;
+            ui.cartItems.appendChild(article);
         });
-        document.getElementById("cancelCashierLogout").addEventListener("click", () => {
-            cashierLogoutModal.classList.add("hidden");
-            cashierLogoutModal.classList.remove("flex");
+
+        lucide.createIcons();
+        calculateChange();
+    }
+
+    function setFeedback(message, tone) {
+        ui.searchFeedback.textContent = message;
+        ui.searchFeedback.className =
+            tone === 'error'
+                ? 'mt-2 text-xs font-semibold text-red-600'
+                : tone === 'warn'
+                    ? 'mt-2 text-xs font-semibold text-amber-700'
+                    : tone === 'success'
+                        ? 'mt-2 text-xs font-semibold text-agri-700'
+                        : 'mt-2 text-xs text-slate-400';
+    }
+
+    function setScannerStatus(message, tone) {
+        ui.scannerStatus.textContent = message;
+        ui.scannerStatus.className =
+            tone === 'error'
+                ? 'mt-3 text-sm font-semibold text-red-600'
+                : tone === 'success'
+                    ? 'mt-3 text-sm font-semibold text-agri-700'
+                    : 'mt-3 text-sm font-semibold text-slate-500';
+    }
+
+    function markUsbScannerActive() {
+        ui.usbScannerStatus.textContent = 'USB scanner active';
+        ui.usbScannerStatus.className =
+            'rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700';
+    }
+
+    function upsertProduct(product) {
+        const index = products.findIndex(function (row) {
+            return String(row.product_id) === String(product.product_id);
         });
 
-        const products = {
-            fertilizer: {
-                id: "fertilizer",
-                name: "Complete Fertilizer 14-14-14",
-                description: "50 kg bag",
-                price: 1680,
-                stock: 25,
-            },
+        if (index === -1) {
+            products.push(product);
+        } else {
+            products[index] = product;
+        }
 
-            corn: {
-                id: "corn",
-                name: "Hybrid Corn Seeds",
-                description: "5 kg pack",
-                price: 1250,
-                stock: 6,
-                lowStock: true,
-            },
+        renderQuickProducts();
+    }
 
-            herbicide: {
-                id: "herbicide",
-                name: "Herbicide 480SL",
-                description: "1 liter bottle",
-                price: 385,
-                stock: 18,
+    async function findProductByQuery(query) {
+        const normalized = String(query || '').trim();
+        if (!normalized) {
+            return null;
+        }
+
+        const localExact = products.find(function (product) {
+            return String(product.barcode) === normalized
+                || String(product.product_id) === normalized;
+        });
+
+        if (localExact) {
+            return localExact;
+        }
+
+        const localFuzzy = products.find(function (product) {
+            return product.name.toLowerCase().includes(normalized.toLowerCase())
+                || String(product.barcode || '').includes(normalized);
+        });
+
+        if (localFuzzy) {
+            return localFuzzy;
+        }
+
+        if (!navigator.onLine) {
+            return null;
+        }
+
+        const response = await fetch(routes.search + '?q=' + encodeURIComponent(normalized), {
+            headers: { 'Accept': 'application/json' },
+        });
+        const data = await response.json().catch(function () { return {}; });
+        const first = (data.products || [])[0] || null;
+
+        if (first) {
+            upsertProduct(first);
+        }
+
+        return first;
+    }
+
+    function addProduct(productId) {
+        const selected = productMap()[String(productId)];
+        if (!selected) {
+            setFeedback('Product was not found.', 'error');
+            return false;
+        }
+
+        if (selected.stock <= 0) {
+            setFeedback('Product is out of stock.', 'error');
+            return false;
+        }
+
+        const existing = cart.find(function (item) {
+            return String(item.product_id) === String(productId);
+        });
+
+        if (existing) {
+            if (existing.quantity < existing.stock) {
+                existing.quantity += 1;
+            } else {
+                setFeedback('Cannot exceed available stock.', 'warn');
+                return false;
+            }
+        } else {
+            cart.push({
+                ...selected,
+                quantity: 1,
+            });
+        }
+
+        setFeedback('Added ' + selected.name + ' to cart.', 'success');
+        renderCart();
+        return true;
+    }
+
+    async function addProductFromCode(code, source) {
+        const normalized = String(code || '').trim();
+        if (!normalized) {
+            return false;
+        }
+
+        const now = Date.now();
+        if (
+            normalized === lastScannedCode
+            && now - lastScannedAt < 1800
+        ) {
+            return false;
+        }
+
+        if (isResolvingScan) {
+            return false;
+        }
+
+        isResolvingScan = true;
+        lastScannedCode = normalized;
+        lastScannedAt = now;
+
+        try {
+            if (source === 'camera') {
+                setScannerStatus('Barcode detected: ' + normalized + '. Looking up...', 'success');
+            }
+
+            const product = await findProductByQuery(normalized);
+            if (!product) {
+                if (source === 'camera') {
+                    setScannerStatus('No product found for barcode ' + normalized + '.', 'error');
+                } else {
+                    setFeedback('No matching product was found.', 'error');
+                }
+                return false;
+            }
+
+            const added = addProduct(product.product_id);
+            if (added && source === 'camera') {
+                setScannerStatus('Added ' + product.name + '. Keep scanning or close the camera.', 'success');
+            }
+
+            return added;
+        } catch (error) {
+            if (source === 'camera') {
+                setScannerStatus('Lookup failed. Try again.', 'error');
+            } else {
+                setFeedback('Search failed. Try again.', 'error');
+            }
+            return false;
+        } finally {
+            isResolvingScan = false;
+        }
+    }
+
+    function preferredCameraId(cameras) {
+        const backCamera = cameras.find(function (camera) {
+            return /back|rear|environment/i.test(camera.label || '');
+        });
+
+        return (backCamera || cameras[0] || {}).id || null;
+    }
+
+    async function loadCameras() {
+        if (typeof Html5Qrcode === 'undefined') {
+            setScannerStatus('Scanner library failed to load.', 'error');
+            return [];
+        }
+
+        try {
+            const cameras = await Html5Qrcode.getCameras();
+            ui.cameraSelect.innerHTML = '';
+
+            if (!cameras.length) {
+                ui.cameraSelect.innerHTML = '<option value="">No camera found</option>';
+                setScannerStatus('No camera detected on this device.', 'error');
+                return [];
+            }
+
+            cameras.forEach(function (camera, index) {
+                const option = document.createElement('option');
+                option.value = camera.id;
+                option.textContent = camera.label || ('Camera ' + (index + 1));
+                ui.cameraSelect.appendChild(option);
+            });
+
+            const preferred = preferredCameraId(cameras);
+            if (preferred) {
+                ui.cameraSelect.value = preferred;
+            }
+
+            setScannerStatus(cameras.length + ' camera(s) ready. Tap Start to scan.', 'success');
+            return cameras;
+        } catch (error) {
+            ui.cameraSelect.innerHTML = '<option value="">Camera permission needed</option>';
+            setScannerStatus('Allow camera access to use the in-app scanner.', 'error');
+            return [];
+        }
+    }
+
+    async function stopCameraScanner() {
+        if (!html5QrCode || !isScannerRunning) {
+            ui.startCameraButton.disabled = false;
+            ui.stopCameraButton.disabled = true;
+            return;
+        }
+
+        try {
+            await html5QrCode.stop();
+            await html5QrCode.clear();
+        } catch (error) {
+            // Camera may already be stopped.
+        }
+
+        isScannerRunning = false;
+        ui.startCameraButton.disabled = false;
+        ui.stopCameraButton.disabled = true;
+        setScannerStatus('Camera stopped.', null);
+    }
+
+    async function startCameraScanner() {
+        if (typeof Html5Qrcode === 'undefined') {
+            setScannerStatus('Scanner library failed to load.', 'error');
+            return;
+        }
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode('barcodeReader');
+        }
+
+        if (isScannerRunning) {
+            return;
+        }
+
+        const cameraId = ui.cameraSelect.value;
+        if (!cameraId) {
+            const cameras = await loadCameras();
+            if (!cameras.length) {
+                return;
+            }
+        }
+
+        const selectedCameraId = ui.cameraSelect.value || preferredCameraId(await Html5Qrcode.getCameras());
+        if (!selectedCameraId) {
+            setScannerStatus('Select a camera first.', 'error');
+            return;
+        }
+
+        ui.startCameraButton.disabled = true;
+        setScannerStatus('Starting camera...', null);
+
+        const scanConfig = {
+            fps: 10,
+            qrbox: function (viewfinderWidth, viewfinderHeight) {
+                const width = Math.floor(viewfinderWidth * 0.85);
+                const height = Math.floor(Math.min(180, viewfinderHeight * 0.45));
+                return { width: width, height: height };
             },
+            aspectRatio: 1.777,
         };
 
-        let cart = [{
-                ...products.fertilizer,
-                quantity: 1,
+        if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+            scanConfig.formatsToSupport = [
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.CODE_93,
+                Html5QrcodeSupportedFormats.ITF,
+                Html5QrcodeSupportedFormats.QR_CODE,
+            ];
+        }
+
+        const onScanSuccess = function (decodedText) {
+            addProductFromCode(decodedText, 'camera');
+        };
+
+        const onScanFailure = function () {
+            // Ignore frame-level "not found" noise.
+        };
+
+        try {
+            await html5QrCode.start(
+                selectedCameraId,
+                scanConfig,
+                onScanSuccess,
+                onScanFailure
+            );
+
+            isScannerRunning = true;
+            ui.stopCameraButton.disabled = false;
+            setScannerStatus('Scanning... point the camera at a barcode.', 'success');
+        } catch (firstError) {
+            try {
+                // Mobile fallback if device IDs are unstable.
+                await html5QrCode.start(
+                    { facingMode: 'environment' },
+                    scanConfig,
+                    onScanSuccess,
+                    onScanFailure
+                );
+
+                isScannerRunning = true;
+                ui.stopCameraButton.disabled = false;
+                setScannerStatus('Scanning with rear camera...', 'success');
+            } catch (error) {
+                ui.startCameraButton.disabled = false;
+                ui.stopCameraButton.disabled = true;
+                setScannerStatus(
+                    (error && error.message)
+                        || (firstError && firstError.message)
+                        || 'Unable to start camera. Check browser permissions.',
+                    'error'
+                );
+            }
+        }
+    }
+
+    async function openScannerModal() {
+        ui.scannerModal.classList.remove('hidden');
+        ui.scannerModal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        lucide.createIcons();
+
+        const cameras = await loadCameras();
+        if (cameras.length) {
+            await startCameraScanner();
+        }
+    }
+
+    async function closeScannerModal() {
+        await stopCameraScanner();
+        ui.scannerModal.classList.add('hidden');
+        ui.scannerModal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+        ui.productSearch.focus();
+    }
+
+    function buildSalePayload() {
+        return {
+            items: cart.map(function (item) {
+                return {
+                    product_id: item.product_id,
+                    quantity: item.quantity,
+                };
+            }),
+            payment_method: selectedPaymentType === 'account' ? 'credit' : 'cash',
+            cash_tendered: selectedPaymentType === 'cash' ? Number(ui.cashTendered.value || 0) : 0,
+            customer_name: ui.customerName.value.trim() || null,
+            customer_contact: ui.customerContact.value.trim() || null,
+            discount_amount: 0,
+        };
+    }
+
+    async function submitSaleOnline(payload) {
+        const response = await fetch(routes.storeSale, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
             },
+            body: JSON.stringify(payload),
+        });
 
-            {
-                ...products.corn,
-                quantity: 2,
+        const data = await response.json().catch(function () { return {}; });
+
+        if (!response.ok) {
+            const message = data.message
+                || (data.errors ? Object.values(data.errors).flat()[0] : null)
+                || 'Unable to complete sale.';
+            throw new Error(message);
+        }
+
+        return data;
+    }
+
+    async function syncPendingSales() {
+        if (!navigator.onLine || typeof getPendingSales !== 'function') return;
+
+        const pending = await getPendingSales();
+        if (!pending.length) {
+            if (window.refreshCashierPendingCount) window.refreshCashierPendingCount();
+            return;
+        }
+
+        const response = await fetch(routes.syncSales, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
             },
+            body: JSON.stringify({ sales: pending }),
+        });
 
-            {
-                ...products.herbicide,
-                quantity: 1,
-            },
-        ];
+        const data = await response.json().catch(function () { return {}; });
+        if (!response.ok) return;
 
-        let selectedPaymentType = "cash";
+        const syncedUuids = (data.synced || []).map(function (item) {
+            return item.client_uuid;
+        });
 
-        const pesoFormatter =
-            new Intl.NumberFormat("en-PH", {
-                style: "currency",
-                currency: "PHP",
-                minimumFractionDigits: 2,
-            });
-
-        const sidebar =
-            document.getElementById("sidebar");
-
-        const sidebarBackdrop =
-            document.getElementById("sidebarBackdrop");
-
-        const openSidebar =
-            document.getElementById("openSidebar");
-
-        const closeSidebar =
-            document.getElementById("closeSidebar");
-
-        const cartItems =
-            document.getElementById("cartItems");
-
-        const emptyCart =
-            document.getElementById("emptyCart");
-
-        const cartCount =
-            document.getElementById("cartCount");
-
-        const totalItems =
-            document.getElementById("totalItems");
-
-        const totalAmount =
-            document.getElementById("totalAmount");
-
-        const cashTendered =
-            document.getElementById("cashTendered");
-
-        const changeAmount =
-            document.getElementById("changeAmount");
-
-        const cashWarning =
-            document.getElementById("cashWarning");
-
-        const clearCartButton =
-            document.getElementById("clearCartButton");
-
-        const confirmSaleButton =
-            document.getElementById("confirmSaleButton");
-
-        const cashPaymentFields =
-            document.getElementById("cashPaymentFields");
-
-        const accountPaymentFields =
-            document.getElementById("accountPaymentFields");
-
-        const customerName =
-            document.getElementById("customerName");
-
-        const successModal =
-            document.getElementById("successModal");
-
-        const receiptTotal =
-            document.getElementById("receiptTotal");
-
-        function showSidebar() {
-            sidebar.classList.remove("-translate-x-full");
-            sidebarBackdrop.classList.remove("hidden");
-            document.body.classList.add("overflow-hidden");
+        if (syncedUuids.length && typeof removeSyncedSales === 'function') {
+            await removeSyncedSales(syncedUuids);
         }
 
-        function hideSidebar() {
-            sidebar.classList.add("-translate-x-full");
-            sidebarBackdrop.classList.add("hidden");
-            document.body.classList.remove("overflow-hidden");
+        if (data.products) {
+            setProducts(data.products);
         }
 
-        openSidebar.addEventListener("click", showSidebar);
-        closeSidebar.addEventListener("click", hideSidebar);
-        sidebarBackdrop.addEventListener("click", hideSidebar);
-
-        function calculateTotal() {
-            return cart.reduce(function(total, product) {
-                return total + product.price * product.quantity;
-            }, 0);
+        if (window.refreshCashierPendingCount) {
+            window.refreshCashierPendingCount();
         }
+    }
 
-        function calculateTotalItems() {
-            return cart.reduce(function(total, product) {
-                return total + product.quantity;
-            }, 0);
-        }
+    async function confirmSale() {
+        if (ui.confirmSaleButton.disabled || isSubmitting) return;
 
-        function calculateChange() {
-            const total = calculateTotal();
-            const cash = Number(cashTendered.value) || 0;
-            const change = cash - total;
+        isSubmitting = true;
+        updateConfirmButton();
+        ui.confirmSaleButton.textContent = 'Saving...';
 
-            changeAmount.textContent =
-                pesoFormatter.format(Math.max(change, 0));
+        const payload = buildSalePayload();
 
-            if (
-                selectedPaymentType === "cash" &&
-                cart.length > 0 &&
-                cash < total
-            ) {
-                cashWarning.classList.remove("hidden");
+        try {
+            if (!navigator.onLine) {
+                const queued = await queueOfflineSale({
+                    ...payload,
+                    total_amount: calculateTotal(),
+                });
+
+                ui.successMessage.textContent = 'Sale saved on this device. It will sync when you are online.';
+                ui.receiptNumber.textContent = 'Queued: ' + queued.client_uuid;
+                ui.receiptTotal.textContent = pesoFormatter.format(calculateTotal());
+                ui.successModal.classList.remove('hidden');
+                ui.successModal.classList.add('flex');
+                if (window.refreshCashierPendingCount) window.refreshCashierPendingCount();
             } else {
-                cashWarning.classList.add("hidden");
+                const data = await submitSaleOnline(payload);
+                if (data.products) setProducts(data.products);
+
+                ui.successMessage.textContent = 'The transaction was saved and inventory was updated.';
+                ui.receiptNumber.textContent = 'Receipt: ' + data.sale.receipt_number;
+                ui.receiptTotal.textContent = pesoFormatter.format(data.sale.total_amount);
+                ui.successModal.classList.remove('hidden');
+                ui.successModal.classList.add('flex');
             }
 
+            document.body.classList.add('overflow-hidden');
+        } catch (error) {
+            window.alert(error.message || 'Sale failed.');
+        } finally {
+            isSubmitting = false;
+            ui.confirmSaleButton.innerHTML = 'Confirm Sale <i data-lucide="arrow-right" class="h-5 w-5"></i>';
+            lucide.createIcons();
             updateConfirmButton();
         }
+    }
 
-        function updateConfirmButton() {
-            const total = calculateTotal();
-            const cash = Number(cashTendered.value) || 0;
+    function resetSale() {
+        cart = [];
+        ui.cashTendered.value = '0';
+        ui.customerName.value = '';
+        ui.customerContact.value = '';
+        ui.successModal.classList.add('hidden');
+        ui.successModal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+        renderCart();
+        ui.productSearch.focus();
+    }
 
-            if (cart.length === 0) {
-                confirmSaleButton.disabled = true;
-                return;
-            }
-
-            if (
-                selectedPaymentType === "cash" &&
-                cash < total
-            ) {
-                confirmSaleButton.disabled = true;
-                return;
-            }
-
-            if (
-                selectedPaymentType === "account" &&
-                !customerName.value.trim()
-            ) {
-                confirmSaleButton.disabled = true;
-                return;
-            }
-
-            confirmSaleButton.disabled = false;
+    function setOnlineUi(isOnline) {
+        if (isOnline) {
+            ui.offlineBanner.classList.add('hidden');
+            ui.offlineBanner.classList.remove('flex');
+            ui.saleStatusHint.textContent = 'Connected to live inventory.';
+            syncPendingSales().catch(function () {});
+        } else {
+            ui.offlineBanner.classList.remove('hidden');
+            ui.offlineBanner.classList.add('flex');
+            ui.saleStatusHint.textContent = 'Offline mode: sales are queued on this device.';
         }
+    }
 
-        function renderCart() {
-            cartItems.innerHTML = "";
+    ui.cartItems.addEventListener('click', function (event) {
+        const increase = event.target.closest('.increase-quantity');
+        const decrease = event.target.closest('.decrease-quantity');
+        const remove = event.target.closest('.remove-product');
 
-            const total = calculateTotal();
-            const itemCount = calculateTotalItems();
-
-            cartCount.textContent = itemCount;
-            totalItems.textContent =
-                itemCount + (itemCount === 1 ? " item" : " items");
-
-            totalAmount.textContent =
-                pesoFormatter.format(total);
-
-            if (cart.length === 0) {
-                cartItems.classList.add("hidden");
-
-                emptyCart.classList.remove("hidden");
-                emptyCart.classList.add("flex");
-            } else {
-                cartItems.classList.remove("hidden");
-
-                emptyCart.classList.add("hidden");
-                emptyCart.classList.remove("flex");
-            }
-
-            cart.forEach(function(product) {
-                const productTotal =
-                    product.price * product.quantity;
-
-                const productElement =
-                    document.createElement("article");
-
-                productElement.className =
-                    "p-5";
-
-                productElement.innerHTML = `
-          <div class="flex items-start gap-4">
-            <div class="min-w-0 flex-1">
-              <strong class="block text-sm font-extrabold text-slate-800 sm:text-base">
-                ${product.name}
-              </strong>
-
-              <p class="mt-1 text-xs text-slate-500">
-                ${product.description}
-              </p>
-
-              ${
-                product.lowStock
-                  ? `
-                        <span class="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">
-                          Low stock · ${product.stock} left
-                        </span>
-                      `
-                  : ""
-              }
-            </div>
-
-            <button
-              type="button"
-              data-remove-id="${product.id}"
-              aria-label="Remove ${product.name}"
-              class="remove-product grid h-8 w-8 flex-none place-items-center rounded-full bg-slate-50 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-            >
-              <i data-lucide="x" class="h-4 w-4"></i>
-            </button>
-          </div>
-
-          <div class="mt-4 flex items-end justify-between gap-4">
-            <div class="flex h-10 items-center overflow-hidden rounded-lg border border-slate-300">
-              <button
-                type="button"
-                data-decrease-id="${product.id}"
-                class="decrease-quantity grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100"
-              >
-                <i data-lucide="minus" class="h-4 w-4"></i>
-              </button>
-
-              <span class="grid h-full min-w-11 place-items-center border-x border-slate-300 px-3 text-sm font-extrabold text-slate-800">
-                ${product.quantity}
-              </span>
-
-              <button
-                type="button"
-                data-increase-id="${product.id}"
-                class="increase-quantity grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100"
-              >
-                <i data-lucide="plus" class="h-4 w-4"></i>
-              </button>
-            </div>
-
-            <div class="text-right">
-              <small class="block text-[10px] text-slate-400">
-                ${pesoFormatter.format(product.price)} each
-              </small>
-
-              <strong class="mt-1 block text-lg text-slate-900">
-                ${pesoFormatter.format(productTotal)}
-              </strong>
-            </div>
-          </div>
-        `;
-
-                cartItems.appendChild(productElement);
+        if (increase) {
+            const item = cart.find(function (row) {
+                return String(row.product_id) === String(increase.dataset.increaseId);
             });
-
-            lucide.createIcons();
-            bindCartButtons();
-            calculateChange();
-        }
-
-        function bindCartButtons() {
-            document
-                .querySelectorAll(".increase-quantity")
-                .forEach(function(button) {
-                    button.addEventListener("click", function() {
-                        const product =
-                            cart.find(function(item) {
-                                return item.id === button.dataset.increaseId;
-                            });
-
-                        if (
-                            product &&
-                            product.quantity < product.stock
-                        ) {
-                            product.quantity += 1;
-                            renderCart();
-                        }
-                    });
-                });
-
-            document
-                .querySelectorAll(".decrease-quantity")
-                .forEach(function(button) {
-                    button.addEventListener("click", function() {
-                        const product =
-                            cart.find(function(item) {
-                                return item.id === button.dataset.decreaseId;
-                            });
-
-                        if (!product) {
-                            return;
-                        }
-
-                        if (product.quantity > 1) {
-                            product.quantity -= 1;
-                        } else {
-                            cart = cart.filter(function(item) {
-                                return item.id !== product.id;
-                            });
-                        }
-
-                        renderCart();
-                    });
-                });
-
-            document
-                .querySelectorAll(".remove-product")
-                .forEach(function(button) {
-                    button.addEventListener("click", function() {
-                        cart = cart.filter(function(item) {
-                            return item.id !== button.dataset.removeId;
-                        });
-
-                        renderCart();
-                    });
-                });
-        }
-
-        function addProduct(productId) {
-            const selectedProduct =
-                products[productId];
-
-            if (!selectedProduct) {
-                return;
+            if (item && item.quantity < item.stock) {
+                item.quantity += 1;
+                renderCart();
             }
+            return;
+        }
 
-            const existingProduct =
-                cart.find(function(item) {
-                    return item.id === productId;
-                });
-
-            if (existingProduct) {
-                if (
-                    existingProduct.quantity <
-                    existingProduct.stock
-                ) {
-                    existingProduct.quantity += 1;
-                }
+        if (decrease) {
+            const item = cart.find(function (row) {
+                return String(row.product_id) === String(decrease.dataset.decreaseId);
+            });
+            if (!item) return;
+            if (item.quantity > 1) {
+                item.quantity -= 1;
             } else {
-                cart.push({
-                    ...selectedProduct,
-                    quantity: 1,
+                cart = cart.filter(function (row) {
+                    return String(row.product_id) !== String(item.product_id);
                 });
             }
+            renderCart();
+            return;
+        }
 
+        if (remove) {
+            cart = cart.filter(function (row) {
+                return String(row.product_id) !== String(remove.dataset.removeId);
+            });
             renderCart();
         }
+    });
 
-        document
-            .querySelectorAll(".quick-product")
-            .forEach(function(button) {
-                button.addEventListener("click", function() {
-                    addProduct(button.dataset.productId);
-                });
+    ui.quickProducts.addEventListener('click', function (event) {
+        const button = event.target.closest('.quick-product');
+        if (!button) return;
+        addProduct(button.dataset.productId);
+    });
+
+    ui.productSearchForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const query = ui.productSearch.value.trim();
+        if (!query) {
+            ui.productSearch.focus();
+            return;
+        }
+
+        const elapsed = Date.now() - usbInputStartedAt;
+        if (
+            usbInputBuffer.length >= 6
+            && elapsed > 0
+            && elapsed < 120
+        ) {
+            markUsbScannerActive();
+        }
+
+        const added = await addProductFromCode(query, 'search');
+        if (added) {
+            ui.productSearch.value = '';
+        }
+
+        usbInputBuffer = '';
+        usbInputStartedAt = 0;
+    });
+
+    ui.productSearch.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            return;
+        }
+
+        if (!usbInputStartedAt) {
+            usbInputStartedAt = Date.now();
+            usbInputBuffer = '';
+        }
+
+        if (event.key.length === 1) {
+            usbInputBuffer += event.key;
+        }
+    });
+
+    ui.openScannerButton.addEventListener('click', openScannerModal);
+    ui.closeScannerButton.addEventListener('click', closeScannerModal);
+    ui.startCameraButton.addEventListener('click', startCameraScanner);
+    ui.stopCameraButton.addEventListener('click', stopCameraScanner);
+
+    ui.scannerModal.addEventListener('click', function (event) {
+        if (event.target === ui.scannerModal) {
+            closeScannerModal();
+        }
+    });
+
+    ui.cameraSelect.addEventListener('change', async function () {
+        if (isScannerRunning) {
+            await stopCameraScanner();
+            await startCameraScanner();
+        }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            stopCameraScanner();
+        }
+    });
+
+    ui.clearCartButton.addEventListener('click', function () {
+        if (!cart.length) return;
+        if (window.confirm('Remove all products from the cart?')) {
+            cart = [];
+            renderCart();
+        }
+    });
+
+    ui.cashTendered.addEventListener('input', calculateChange);
+    ui.customerName.addEventListener('input', updateConfirmButton);
+
+    document.querySelectorAll('.payment-button').forEach(function (button) {
+        button.addEventListener('click', function () {
+            selectedPaymentType = button.dataset.payment;
+
+            document.querySelectorAll('.payment-button').forEach(function (item) {
+                item.classList.remove('border-agri-500', 'bg-agri-50', 'text-agri-700');
+                item.classList.add('border-slate-200', 'bg-white', 'text-slate-600');
             });
 
-        const productSearchForm =
-            document.getElementById("productSearchForm");
+            button.classList.remove('border-slate-200', 'bg-white', 'text-slate-600');
+            button.classList.add('border-agri-500', 'bg-agri-50', 'text-agri-700');
 
-        const productSearch =
-            document.getElementById("productSearch");
-
-        productSearchForm.addEventListener(
-            "submit",
-            function(event) {
-                event.preventDefault();
-
-                const searchValue =
-                    productSearch.value
-                    .trim()
-                    .toLowerCase();
-
-                if (!searchValue) {
-                    productSearch.focus();
-                    return;
-                }
-
-                const matchingProduct =
-                    Object.values(products).find(
-                        function(product) {
-                            return (
-                                product.name
-                                .toLowerCase()
-                                .includes(searchValue) ||
-                                product.id.includes(searchValue)
-                            );
-                        }
-                    );
-
-                if (matchingProduct) {
-                    addProduct(matchingProduct.id);
-                    productSearch.value = "";
-                } else {
-                    window.alert(
-                        "No matching product was found."
-                    );
-                }
+            if (selectedPaymentType === 'cash') {
+                ui.cashPaymentFields.classList.remove('hidden');
+                ui.accountPaymentFields.classList.add('hidden');
+            } else {
+                ui.cashPaymentFields.classList.add('hidden');
+                ui.accountPaymentFields.classList.remove('hidden');
             }
-        );
 
-        clearCartButton.addEventListener(
-            "click",
-            function() {
-                if (cart.length === 0) {
-                    return;
-                }
+            calculateChange();
+        });
+    });
 
-                const confirmed =
-                    window.confirm(
-                        "Remove all products from the cart?"
-                    );
+    ui.confirmSaleButton.addEventListener('click', confirmSale);
+    document.getElementById('newSaleButton').addEventListener('click', resetSale);
 
-                if (confirmed) {
-                    cart = [];
-                    renderCart();
-                }
-            }
-        );
+    window.addEventListener('online', function () { setOnlineUi(true); });
+    window.addEventListener('offline', function () { setOnlineUi(false); });
 
-        cashTendered.addEventListener(
-            "input",
-            calculateChange
-        );
+    setProducts(products);
+    renderCart();
+    setOnlineUi(navigator.onLine);
 
-        customerName.addEventListener(
-            "input",
-            updateConfirmButton
-        );
-
-        document
-            .querySelectorAll(".payment-button")
-            .forEach(function(button) {
-                button.addEventListener("click", function() {
-                    selectedPaymentType =
-                        button.dataset.payment;
-
-                    document
-                        .querySelectorAll(".payment-button")
-                        .forEach(function(item) {
-                            item.classList.remove(
-                                "border-agri-500",
-                                "bg-agri-50",
-                                "text-agri-700"
-                            );
-
-                            item.classList.add(
-                                "border-slate-200",
-                                "bg-white",
-                                "text-slate-600"
-                            );
-                        });
-
-                    button.classList.remove(
-                        "border-slate-200",
-                        "bg-white",
-                        "text-slate-600"
-                    );
-
-                    button.classList.add(
-                        "border-agri-500",
-                        "bg-agri-50",
-                        "text-agri-700"
-                    );
-
-                    if (selectedPaymentType === "cash") {
-                        cashPaymentFields.classList.remove("hidden");
-                        accountPaymentFields.classList.add("hidden");
-                    } else {
-                        cashPaymentFields.classList.add("hidden");
-                        accountPaymentFields.classList.remove("hidden");
-                    }
-
-                    calculateChange();
-                    updateConfirmButton();
-                });
-            });
-
-        confirmSaleButton.addEventListener(
-            "click",
-            function() {
-                if (confirmSaleButton.disabled) {
-                    return;
-                }
-
-                const total = calculateTotal();
-
-                receiptTotal.textContent =
-                    pesoFormatter.format(total);
-
-                successModal.classList.remove("hidden");
-                successModal.classList.add("flex");
-
-                document.body.classList.add("overflow-hidden");
-            }
-        );
-
-        document
-            .getElementById("newSaleButton")
-            .addEventListener("click", function() {
-                cart = [];
-
-                cashTendered.value = "0";
-                customerName.value = "";
-
-                successModal.classList.add("hidden");
-                successModal.classList.remove("flex");
-
-                document.body.classList.remove("overflow-hidden");
-
-                renderCart();
-            });
-
-        const scannerModal =
-            document.getElementById("scannerModal");
-
-        document
-            .getElementById("startScanner")
-            .addEventListener("click", function() {
-                scannerModal.classList.remove("hidden");
-                scannerModal.classList.add("flex");
-
-                document.body.classList.add("overflow-hidden");
-            });
-
-        document
-            .getElementById("closeScanner")
-            .addEventListener("click", function() {
-                scannerModal.classList.add("hidden");
-                scannerModal.classList.remove("flex");
-
-                document.body.classList.remove("overflow-hidden");
-            });
-
-        renderCart();
-    </script>
-
-</body>
-
-</html>
+    if (!products.length && typeof getOfflineProducts === 'function') {
+        getOfflineProducts().then(function (offlineProducts) {
+            if (offlineProducts.length) setProducts(offlineProducts);
+        }).catch(function () {});
+    }
+})();
+</script>
+@endpush

@@ -12,7 +12,10 @@ class CheckRole
     {
         $user = $request->user();
 
-        if (!$user || !in_array($user->role, $roles)) {
+        $userRole = strtolower((string) ($user?->role ?? ''));
+        $allowedRoles = array_map('strtolower', $roles);
+
+        if (! $user || ! in_array($userRole, $allowedRoles, true)) {
             abort(403, 'Unauthorized action for your role.');
         }
 

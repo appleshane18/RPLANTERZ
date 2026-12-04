@@ -23,7 +23,7 @@ class EmployeeController extends Controller
 
     public function create()
     {
-        $branches = Branch::where('status', 'active')->get();
+        $branches = Branch::whereRaw('LOWER(status) = ?', ['active'])->orderBy('branch_name')->get();
         return view('owner.employees.create', compact('branches'));
     }
 
@@ -84,8 +84,8 @@ class EmployeeController extends Controller
 
     public function activityLogs(Request $request)
     {
-        $logs = ActivityLog::with(['user', 'branch'])
-            ->when($request->branch_id, fn ($q, $b) => $q->where('branch_id', $b))
+        $logs = ActivityLog::with(['user.branch'])
+            ->when($request->branch_id, fn ($q, $b) => $q->whereHas('user', fn ($u) => $u->where('branch_id', $b)))
             ->orderByDesc('log_id')
             ->paginate(25);
 

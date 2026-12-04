@@ -14,7 +14,7 @@ class BranchSeeder extends Seeder
             [
                 'location' => 'Kabacan, Cotabato',
                 'contact_number' => '09000000001',
-                'status' => 'Active',
+                'status' => 'active',
             ]
         );
 
@@ -23,7 +23,7 @@ class BranchSeeder extends Seeder
             [
                 'location' => 'M\'lang, Cotabato',
                 'contact_number' => '09000000002',
-                'status' => 'Active',
+                'status' => 'active',
             ]
         );
     }

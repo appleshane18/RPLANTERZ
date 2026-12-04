@@ -9,6 +9,11 @@ class Branch extends Model
     protected $primaryKey = 'branch_id';
     public $timestamps = false;
 
+    public function getRouteKeyName(): string
+    {
+        return 'branch_id';
+    }
+
     protected $fillable = [
         'branch_name', 'location', 'contact_number', 'status',
         'date_registered', 'vat_enabled', 'vat_rate',

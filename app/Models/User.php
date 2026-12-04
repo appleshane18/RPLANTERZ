@@ -48,16 +48,17 @@ class User extends Authenticatable
 
     public function isOwner(): bool
     {
-        return $this->role === 'Owner';
+        return strtolower((string) $this->role) === 'owner';
     }
 
     public function isCashier(): bool
     {
-        return $this->role === 'Cashier';
+        return strtolower((string) $this->role) === 'cashier';
     }
 
     public function isChecker(): bool
     {
-        return $this->role === 'Checker';
+        return strtolower((string) $this->role) === 'checker';
     }
 }
+
