@@ -13,6 +13,11 @@ class ProductBatch extends Model
 
     public $timestamps = false;
 
+    public function getRouteKeyName(): string
+    {
+        return 'batch_id';
+    }
+
     protected $fillable = [
         'product_id',
         'branch_id',

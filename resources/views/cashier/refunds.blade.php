@@ -5,17 +5,16 @@
 @section('subheading', 'Process returns against your recent sales.')
 
 @section('content')
-<main class="mx-auto grid max-w-[1300px] gap-5 p-4 sm:p-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:p-8">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
-        <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-agri-500">New Refund</p>
+<main class="page-shell mx-auto grid max-w-[1300px] gap-5 p-4 sm:p-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:p-8">
+    <section class="soft-card p-5">
+        <p class="section-kicker">New Refund</p>
         <h2 class="mt-1 text-lg font-extrabold text-slate-900">Return items</h2>
 
         <form method="POST" action="{{ route('cashier.refunds.store') }}" class="mt-5 space-y-4" id="refundForm">
             @csrf
             <label class="block">
                 <span class="mb-2 block text-sm font-bold text-slate-700">Sale receipt</span>
-                <select name="transaction_id" id="transactionSelect" required
-                    class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm">
+                <select name="transaction_id" id="transactionSelect" required class="field">
                     <option value="">Select a sale</option>
                     @foreach ($recentSales as $sale)
                         <option value="{{ $sale->transaction_id }}"
@@ -28,7 +27,7 @@
 
             <label class="block">
                 <span class="mb-2 block text-sm font-bold text-slate-700">Return condition</span>
-                <select name="return_condition" required class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm">
+                <select name="return_condition" required class="field">
                     <option value="resalable">Resalable (return to stock)</option>
                     <option value="damaged">Damaged (do not restock)</option>
                 </select>
@@ -36,8 +35,7 @@
 
             <label class="block">
                 <span class="mb-2 block text-sm font-bold text-slate-700">Reason</span>
-                <input type="text" name="reason" class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm"
-                    placeholder="Optional reason" />
+                <input type="text" name="reason" class="field" placeholder="Optional reason" />
             </label>
 
             <div>
@@ -47,16 +45,22 @@
                 </div>
             </div>
 
-            <button type="submit"
-                class="h-12 w-full rounded-lg bg-agri-500 text-sm font-bold text-white hover:bg-agri-600">
+            <button type="submit" class="btn btn-rose w-full">
+                <i data-lucide="undo-2" class="h-4 w-4"></i>
                 Submit Refund
             </button>
         </form>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-        <div class="border-b border-slate-100 px-5 py-4">
-            <h2 class="text-lg font-extrabold text-slate-900">Refund history</h2>
+    <section id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Cashier-Refunds">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+                <p class="section-kicker">History</p>
+                <h2 class="text-lg font-extrabold text-slate-900">Refund history</h2>
+            </div>
+            <div class="no-print">
+                @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+            </div>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[750px] text-left text-sm">
@@ -67,22 +71,26 @@
                         <th class="px-5 py-4">Condition</th>
                         <th class="px-5 py-4 text-right">Amount</th>
                         <th class="px-5 py-4">Reason</th>
+                        <th class="px-5 py-4">Receipt</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($refunds as $refund)
-                        <tr>
+                        <tr class="transition hover:bg-slate-50/80">
                             <td class="px-5 py-4">{{ optional($refund->refund_date)->format('M d, Y h:i A') }}</td>
                             <td class="px-5 py-4 font-semibold">{{ $refund->transaction?->receipt_number }}</td>
-                            <td class="px-5 py-4 capitalize">{{ $refund->return_condition }}</td>
-                            <td class="px-5 py-4 text-right font-extrabold">
+                            <td class="px-5 py-4"><span class="chip {{ $refund->return_condition === 'resalable' ? 'chip-green' : 'chip-amber' }} capitalize">{{ $refund->return_condition }}</span></td>
+                            <td class="px-5 py-4 text-right font-extrabold text-rose-700">
                                 ₱{{ number_format((float) $refund->total_refund_amount, 2) }}
                             </td>
                             <td class="px-5 py-4 text-slate-600">{{ $refund->reason ?: '—' }}</td>
+                            <td class="px-5 py-4">
+                                <a href="{{ route('documents.refunds', $refund) }}" class="btn btn-sm btn-outline-agri" target="_blank" rel="noopener">Receipt</a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-14 text-center text-slate-500">No refunds yet.</td>
+                            <td colspan="6" class="px-5 py-14 text-center text-slate-500">No refunds yet.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -120,7 +128,7 @@
                     <label class="mt-3 block text-xs font-bold text-slate-600">
                         Refund qty
                         <input type="number" name="items[${index}][quantity]" min="1" max="${item.quantity}" value="${item.quantity}"
-                            class="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" required />
+                            class="field mt-1" required />
                     </label>
                 </div>
             `;

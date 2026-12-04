@@ -5,8 +5,11 @@
 @section('subheading', 'Record inventory losses and maintain accurate stock.')
 
 @section('content')
-<main class="mx-auto grid max-w-[1300px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.2fr)_340px] lg:p-8">
-    <section class="soft-card overflow-hidden">
+<main class="page-shell mx-auto grid max-w-[1300px] gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.2fr)_340px] lg:p-8">
+    <div class="no-print lg:col-span-2 flex justify-end">
+        @include('partials.export-menu', ['target' => '#adjustmentPrintArea', 'label' => 'Print Form'])
+    </div>
+    <section class="soft-card overflow-hidden" id="adjustmentPrintArea" data-export-name="Stock-Adjustment-Form">
         <div class="border-b border-slate-100 px-5 py-5">
             <p class="section-kicker">Loss Entry</p>
             <h2 class="mt-1 text-xl font-extrabold text-slate-900">Deduct damaged or lost stock</h2>
@@ -81,9 +84,8 @@
             </div>
 
             <div class="flex justify-end gap-3">
-                <button type="reset" class="h-11 rounded-lg border border-slate-300 px-5 text-sm font-bold text-slate-600">Clear</button>
-                <button type="submit"
-                    class="inline-flex h-11 items-center gap-2 rounded-lg bg-red-600 px-5 text-sm font-bold text-white hover:bg-red-700">
+                <button type="reset" class="btn btn-ghost">Clear</button>
+                <button type="submit" class="btn btn-rose">
                     <i data-lucide="triangle-alert" class="h-4 w-4"></i>
                     Record Adjustment
                 </button>
@@ -120,7 +122,10 @@
             </div>
         </section>
 
-        <section class="soft-card overflow-hidden">
+        <div class="no-print flex justify-end px-5 pt-4">
+            @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+        </div>
+        <section id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Checker-Adjustments">
             <div class="border-b border-slate-100 px-5 py-4">
                 <h3 class="text-sm font-extrabold text-slate-900">Recent adjustments</h3>
             </div>

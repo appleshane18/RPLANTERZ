@@ -7,6 +7,7 @@
     <title>@yield('title', 'Checker') | RPLANTERZ</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -38,28 +39,16 @@
             background: rgba(255, 255, 255, 0.2);
             border-radius: 999px;
         }
-        .soft-card {
-            border: 1px solid rgb(226 232 240);
-            background: white;
-            border-radius: 1rem;
-            box-shadow: 0 5px 22px rgba(26, 61, 37, 0.07);
-        }
-        .section-kicker {
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: #2e7d32;
-        }
         @media print {
             aside, header, .no-print { display: none !important; }
-            body { background: white; }
+            body { background: white !important; }
             .lg\:ml-\[270px\] { margin-left: 0 !important; }
         }
     </style>
+    @include('partials.ui-kit')
     @stack('head')
 </head>
-<body class="bg-[#f3f6f3] font-sans text-slate-800">
+<body class="font-sans text-slate-800">
 @php
     $currentUser = $currentUser ?? auth()->user();
     $branch = $branch ?? $currentUser?->branch;
@@ -211,19 +200,11 @@
                         {{ $unreadNotifications }}
                     </span>
                 </a>
-                <div class="hidden items-center gap-3 sm:flex">
-                    <span class="grid h-10 w-10 place-items-center rounded-full bg-agri-100 text-xs font-extrabold text-agri-700">{{ $initials }}</span>
-                    <span>
-                        <strong class="block text-xs">{{ $displayName }}</strong>
-                        <small class="block text-[10px] text-slate-500">{{ $displayRole }}</small>
-                    </span>
-                </div>
-                <form method="POST" action="{{ route('logout') }}" class="no-print">
-                    @csrf
-                    <button type="submit" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
-                        Log Out
-                    </button>
-                </form>
+                @include('partials.user-menu', [
+                    'displayName' => $displayName,
+                    'initials' => $initials,
+                    'roleLabel' => $displayRole,
+                ])
             </div>
         </header>
 
@@ -259,6 +240,8 @@
         backdrop.classList.add('hidden');
     });
 </script>
+<script src="{{ asset('js/user-menu.js') }}"></script>
+<script src="{{ asset('js/document-export.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

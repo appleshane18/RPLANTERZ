@@ -5,26 +5,29 @@
 @section('subheading', 'Printable labels from live product barcodes.')
 
 @section('content')
-<main class="space-y-5 p-4 sm:p-6 lg:p-8">
+<main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
     <form method="GET" class="no-print soft-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div class="relative flex-1">
             <i data-lucide="search" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
             <input type="search" name="q" value="{{ $search }}" placeholder="Search products"
-                class="h-11 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-4 text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                class="field pl-11" />
         </div>
-        <button class="h-11 rounded-lg bg-agri-100 px-5 text-sm font-bold text-agri-800 hover:bg-agri-200">Filter</button>
+        <button type="submit" class="btn btn-sky"><i data-lucide="filter" class="h-4 w-4"></i> Filter</button>
         <button type="button" onclick="window.print()"
-            class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-agri-500 px-5 text-sm font-bold text-white hover:bg-agri-600">
+            class="btn btn-teal">
             <i data-lucide="printer" class="h-4 w-4"></i>
             Print Labels
         </button>
     </form>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+    </div>
+    <section id="exportableDocument" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-export-name="Checker-Barcodes">
         @forelse ($products as $product)
             <article class="soft-card p-5 text-center transition hover:-translate-y-0.5 hover:shadow-lg">
                 <div class="flex items-center justify-center gap-2">
-                    <span class="grid h-9 w-9 place-items-center rounded-xl bg-agri-50 text-agri-700">
+                    <span class="icon-tile tile-teal">
                         <i data-lucide="barcode" class="h-4 w-4"></i>
                     </span>
                     <div class="text-left">

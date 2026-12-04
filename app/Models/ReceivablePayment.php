@@ -13,6 +13,11 @@ class ReceivablePayment extends Model
 
     public $timestamps = false;
 
+    public function getRouteKeyName(): string
+    {
+        return 'payment_id';
+    }
+
     protected $fillable = [
         'receivable_id',
         'acknowledged_by',

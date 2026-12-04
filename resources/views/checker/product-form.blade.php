@@ -15,13 +15,18 @@
 @section('subheading', 'Update product information for your assigned branch.')
 
 @section('content')
-<main class="mx-auto max-w-[980px] space-y-5 p-4 sm:p-6 lg:p-8">
+<main class="page-shell mx-auto max-w-[980px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Print / Export'])
+    </div>
+
     <form method="POST"
         action="{{ $isEdit ? route('checker.products.update', $product) : route('checker.products.store') }}"
         class="soft-card overflow-hidden" id="productForm">
         @csrf
         @if ($isEdit) @method('PUT') @endif
 
+        <div id="exportableDocument" data-export-name="Product-Form-{{ $isEdit ? ('PRD-'.str_pad($product->product_id, 5, '0', STR_PAD_LEFT)) : 'New' }}">
         <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p class="section-kicker">Product Record</p>
@@ -181,18 +186,16 @@
             </section>
         </div>
 
-        <div class="flex flex-col gap-3 border-t border-slate-100 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        </div>
+
+        <div class="no-print flex flex-col gap-3 border-t border-slate-100 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p class="flex items-center gap-2 text-xs text-slate-500">
                 <i data-lucide="info" class="h-4 w-4 text-agri-600"></i>
                 Product changes are recorded under {{ $currentUser->name }}'s account.
             </p>
             <div class="flex gap-3">
-                <a href="{{ route('checker.products.index') }}"
-                    class="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 px-5 text-sm font-bold text-slate-600">
-                    Cancel
-                </a>
-                <button type="submit"
-                    class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-agri-500 px-5 text-sm font-bold text-white hover:bg-agri-600">
+                <a href="{{ route('checker.products.index') }}" class="btn btn-ghost">Cancel</a>
+                <button type="submit" class="btn btn-primary">
                     <i data-lucide="save" class="h-4 w-4"></i>
                     Save Product
                 </button>

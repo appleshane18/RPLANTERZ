@@ -5,22 +5,28 @@
 @section('subheading', 'Offline sales waiting to be uploaded to the server.')
 
 @section('content')
-<main class="mx-auto max-w-[1000px] space-y-5 p-4 sm:p-6 lg:p-8">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+<main class="page-shell mx-auto max-w-[1000px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <section class="soft-card p-5">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-agri-500">IndexedDB Queue</p>
-                <h2 class="mt-1 text-lg font-extrabold text-slate-900">Local pending sales</h2>
-                <p id="pendingSummary" class="mt-2 text-sm text-slate-500">Checking device storage...</p>
+            <div class="flex items-start gap-3">
+                <span class="icon-tile tile-amber"><i data-lucide="cloud-off" class="h-5 w-5"></i></span>
+                <div>
+                    <p class="section-kicker">IndexedDB Queue</p>
+                    <h2 class="mt-1 text-lg font-extrabold text-slate-900">Local pending sales</h2>
+                    <p id="pendingSummary" class="mt-2 text-sm text-slate-500">Checking device storage...</p>
+                </div>
             </div>
-            <button id="syncNowButton" type="button"
-                class="h-12 rounded-lg bg-agri-500 px-5 text-sm font-bold text-white hover:bg-agri-600 disabled:opacity-50">
+            <button id="syncNowButton" type="button" class="btn btn-primary disabled:opacity-50">
+                <i data-lucide="refresh-cw" class="h-4 w-4"></i>
                 Sync Now
             </button>
         </div>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+    </div>
+    <section id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Cashier-Pending-Sync">
         <div id="pendingList" class="divide-y divide-slate-100"></div>
     </section>
 </main>
@@ -61,7 +67,7 @@
                 }, 0);
 
             return `
-                <article class="px-5 py-4">
+                <article class="px-5 py-4 transition hover:bg-slate-50/80">
                     <div class="flex items-start justify-between gap-4">
                         <div>
                             <strong class="block text-sm text-slate-800">${sale.client_uuid}</strong>

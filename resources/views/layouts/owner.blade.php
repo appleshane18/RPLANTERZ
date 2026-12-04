@@ -7,6 +7,7 @@
     <title>@yield('title', 'Owner') | RPLANTERZ</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -35,24 +36,23 @@
         body { min-width: 320px; }
         .sidebar-scrollbar::-webkit-scrollbar { width: 5px; }
         .sidebar-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 999px; }
-        .soft-card { border: 1px solid rgb(226 232 240); background: #fff; border-radius: 1rem; box-shadow: 0 5px 22px rgba(26,61,37,.07); }
-        .section-kicker { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #2e7d32; }
         @media print {
             aside, header, .no-print { display: none !important; }
             .lg\:ml-\[280px\] { margin-left: 0 !important; }
-            body { background: white; }
+            body { background: white !important; }
         }
     </style>
+    @include('partials.ui-kit')
     @stack('head')
 </head>
-<body class="bg-[#f3f6f3] font-sans text-slate-800">
+<body class="font-sans text-slate-800">
 @php
     $currentUser = $currentUser ?? auth()->user();
     $displayName = $currentUser?->name ?? 'Owner';
     $initials = collect(explode(' ', trim($displayName)))->filter()->map(fn ($p) => strtoupper(substr($p, 0, 1)))->take(2)->implode('') ?: 'OW';
     $active = $active ?? '';
-    $base = 'mt-1 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition';
-    $on = 'bg-agri-500 text-white';
+    $base = 'mt-1 flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition';
+    $on = 'bg-gradient-to-r from-agri-500 to-agri-700 text-white shadow-lg shadow-agri-900/20';
     $off = 'text-white/70 hover:bg-white/10 hover:text-white';
     $nav = fn (string $key) => $base.' '.($active === $key ? $on : $off);
 @endphp
@@ -124,16 +124,11 @@
                 <span class="hidden items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700 sm:flex">
                     <span class="h-2 w-2 rounded-full bg-emerald-500"></span> Online
                 </span>
-                <div class="hidden items-center gap-3 sm:flex">
-                    <span class="grid h-10 w-10 place-items-center rounded-full bg-agri-100 text-xs font-extrabold text-agri-700">{{ $initials }}</span>
-                    <span>
-                        <strong class="block text-xs">{{ $displayName }}</strong>
-                        <small class="block text-[10px] text-slate-500">Owner</small>
-                    </span>
-                </div>
-                <form method="POST" action="{{ route('logout') }}" class="no-print">@csrf
-                    <button class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">Log Out</button>
-                </form>
+                @include('partials.user-menu', [
+                    'displayName' => $displayName,
+                    'initials' => $initials,
+                    'roleLabel' => 'Owner',
+                ])
             </div>
         </header>
 
@@ -156,6 +151,8 @@
     document.getElementById('closeSidebar')?.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); });
     backdrop?.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); });
 </script>
+<script src="{{ asset('js/user-menu.js') }}"></script>
+<script src="{{ asset('js/document-export.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

@@ -13,6 +13,11 @@ class SalesTransaction extends Model
 
     public $timestamps = false;
 
+    public function getRouteKeyName(): string
+    {
+        return 'transaction_id';
+    }
+
     protected $fillable = [
         'cashier_id',
         'branch_id',

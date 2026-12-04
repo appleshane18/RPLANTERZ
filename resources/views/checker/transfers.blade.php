@@ -6,23 +6,21 @@
 
 @section('content')
 @php
-    $tabClasses = fn ($name) => $tab === $name
-        ? 'border-agri-500 bg-agri-50 text-agri-700'
-        : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-700';
+    $tabBtn = fn ($name) => 'btn btn-sm '.($tab === $name ? 'btn-primary' : 'btn-ghost');
 @endphp
 
-<main class="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
+<main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
     <div class="soft-card overflow-hidden">
         <div class="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-3">
             <a href="{{ route('checker.transfers.index', ['tab' => 'send']) }}"
-                class="rounded-xl border px-4 py-2.5 text-sm font-bold {{ $tabClasses('send') }}">Send Transfer</a>
+                class="{{ $tabBtn('send') }}">Send Transfer</a>
             <a href="{{ route('checker.transfers.index', ['tab' => 'incoming']) }}"
-                class="rounded-xl border px-4 py-2.5 text-sm font-bold {{ $tabClasses('incoming') }}">
-                Incoming (to receive)
-                <span class="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-amber-950">{{ $incoming->count() }}</span>
+                class="{{ $tabBtn('incoming') }}">
+                Incoming
+                <span class="chip chip-amber">{{ $incoming->count() }}</span>
             </a>
             <a href="{{ route('checker.transfers.index', ['tab' => 'history']) }}"
-                class="rounded-xl border px-4 py-2.5 text-sm font-bold {{ $tabClasses('history') }}">History</a>
+                class="{{ $tabBtn('history') }}">History</a>
         </div>
 
         @if ($tab === 'send')
@@ -30,7 +28,7 @@
                 @csrf
                 <label class="block sm:col-span-2">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Product</span>
-                    <select name="product_id" required class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm">
+                    <select name="product_id" required class="field">
                         <option value="">Select product</option>
                         @foreach ($products as $product)
                             <option value="{{ $product->product_id }}">
@@ -41,7 +39,7 @@
                 </label>
                 <label class="block">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Destination</span>
-                    <select name="destination_branch_id" required class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm">
+                    <select name="destination_branch_id" required class="field">
                         <option value="">Select branch</option>
                         @foreach ($branches as $dest)
                             <option value="{{ $dest->branch_id }}">{{ $dest->branch_name }}</option>
@@ -50,10 +48,10 @@
                 </label>
                 <label class="block">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Quantity</span>
-                    <input type="number" min="1" name="quantity" required class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm" />
+                    <input type="number" min="1" name="quantity" required class="field" />
                 </label>
                 <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
-                    <button class="inline-flex h-12 items-center gap-2 rounded-lg bg-agri-500 px-5 text-sm font-bold text-white hover:bg-agri-600">
+                    <button class="btn btn-sky">
                         <i data-lucide="send" class="h-4 w-4"></i>
                         Create Transfer
                     </button>
@@ -80,7 +78,7 @@
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2">
                                             <strong class="text-sm text-slate-900">{{ $transfer->referenceCode() }}</strong>
-                                            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Pending</span>
+                                            <span class="chip chip-amber">Pending</span>
                                         </div>
                                         <p class="mt-1 truncate text-xs text-slate-500">
                                             {{ $transfer->sourceBranch?->branch_name }} → {{ $branch?->branch_name }}
@@ -167,7 +165,7 @@
                                     Receipt will be recorded under {{ $currentUser->name }} on {{ now()->format('M d, Y') }}.
                                 </p>
                                 <button id="confirmReceiptBtn" type="submit"
-                                    class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-agri-500 px-5 text-sm font-bold text-white hover:bg-agri-600 disabled:cursor-not-allowed disabled:opacity-50">
+                                    class="btn btn-primary disabled:cursor-not-allowed disabled:opacity-50">
                                     <i data-lucide="circle-check" class="h-4 w-4"></i>
                                     Confirm Receipt
                                 </button>
@@ -222,21 +220,24 @@
                                 <td class="px-5 py-4 text-slate-500">{{ optional($transfer->transfer_date)->format('M d, Y') }}</td>
                                 <td class="px-5 py-4">
                                     @if ($transfer->status === 'completed')
-                                        <button type="button"
-                                            class="open-receipt text-xs font-bold text-agri-700 hover:underline"
-                                            data-receipt='@json([
-                                                "ref" => $transfer->referenceCode(),
-                                                "date" => optional($transfer->received_date)->format("F d, Y"),
-                                                "from" => $transfer->sourceBranch?->branch_name,
-                                                "to" => $transfer->destinationBranch?->branch_name,
-                                                "receiver" => $transfer->receivedBy?->name,
-                                                "product" => $transfer->product?->name,
-                                                "barcode" => $transfer->product?->barcode,
-                                                "qty" => $transfer->quantity_received,
-                                                "unit_price" => (float) ($transfer->product?->selling_price ?? 0),
-                                            ])'>
-                                            View
-                                        </button>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <a href="{{ route('documents.transfers', $transfer) }}" class="btn btn-sm btn-outline-agri" target="_blank" rel="noopener">Trust Receipt</a>
+                                            <button type="button"
+                                                class="open-receipt btn btn-sm btn-ghost text-xs font-bold text-agri-700"
+                                                data-receipt='@json([
+                                                    "ref" => $transfer->referenceCode(),
+                                                    "date" => optional($transfer->received_date)->format("F d, Y"),
+                                                    "from" => $transfer->sourceBranch?->branch_name,
+                                                    "to" => $transfer->destinationBranch?->branch_name,
+                                                    "receiver" => $transfer->receivedBy?->name,
+                                                    "product" => $transfer->product?->name,
+                                                    "barcode" => $transfer->product?->barcode,
+                                                    "qty" => $transfer->quantity_received,
+                                                    "unit_price" => (float) ($transfer->product?->selling_price ?? 0),
+                                                ])'>
+                                                View
+                                            </button>
+                                        </div>
                                     @else
                                         —
                                     @endif
@@ -260,14 +261,17 @@
                 <h3 class="text-lg font-extrabold">Trust Receipt Agreement</h3>
                 <p id="receiptMeta" class="mt-1 text-xs text-white/70"></p>
             </div>
-            <div class="flex items-center gap-2">
-                <button type="button" onclick="window.print()" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold">Print</button>
+            <div class="no-print flex items-center gap-2">
+                <button type="button" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold" data-export-action="print" data-export-target-direct="#trustReceiptPrintArea">Print</button>
+                <button type="button" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold" data-export-action="pdf" data-export-target-direct="#trustReceiptPrintArea">PDF</button>
+                <button type="button" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold" data-export-action="doc" data-export-target-direct="#trustReceiptPrintArea">DOC</button>
+                <button type="button" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold" data-export-action="excel" data-export-target-direct="#trustReceiptPrintArea">Excel</button>
                 <button id="closeReceipt" type="button" class="grid h-9 w-9 place-items-center rounded-full bg-white/10">
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </div>
         </div>
-        <div class="space-y-5 p-6">
+        <div id="trustReceiptPrintArea" class="space-y-5 p-6" data-export-name="Trust-Receipt">
             <div class="text-center">
                 <strong class="block text-lg tracking-wide text-slate-900">RBS PLANTERZ AGRI-SUPPLY</strong>
                 <p class="mt-1 text-xs text-slate-500">Inter-branch stock custody document</p>

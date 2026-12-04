@@ -3,44 +3,68 @@
 @section('heading', 'Refunds')
 @section('subheading', 'Approve cashier returns for journal posting. Restock already applies on cashier create.')
 @section('content')
-<main class="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
+<main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
     <div class="flex flex-wrap gap-2">
-        @foreach (['' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $key => $label)
+        @foreach ([
+            '' => ['All', 'btn-ghost'],
+            'pending' => ['Pending', 'btn-amber'],
+            'approved' => ['Approved', 'btn-primary'],
+            'rejected' => ['Rejected', 'btn-rose'],
+        ] as $key => [$label, $btn])
             <a href="{{ route('owner.refunds.index', $key ? ['status' => $key] : []) }}"
-                class="rounded-lg border px-4 py-2 text-xs font-bold {{ ($status ?? '') === $key ? 'border-agri-500 bg-agri-50 text-agri-700' : 'border-slate-200 bg-white text-slate-600' }}">{{ $label }}</a>
+                class="btn btn-sm {{ ($status ?? '') === $key ? $btn : 'btn-ghost' }}">{{ $label }}</a>
         @endforeach
     </div>
-    <section class="soft-card overflow-x-auto">
-        <table class="min-w-full text-left text-sm">
-            <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
-                <tr><th class="px-4 py-3">ID</th><th class="px-3 py-3">Receipt</th><th class="px-3 py-3">Amount</th><th class="px-3 py-3">Condition</th><th class="px-3 py-3">Status</th><th class="px-3 py-3">Actions</th></tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @forelse ($refunds as $refund)
-                    @php
-                        $state = $refund->is_approved ? 'Approved' : ($refund->approved_by ? 'Rejected' : 'Pending');
-                    @endphp
+
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+    </div>
+    <div id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Owner-Refunds">
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm">
+                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
                     <tr>
-                        <td class="px-4 py-3">#{{ $refund->refund_id }}</td>
-                        <td class="px-3 py-3">{{ $refund->transaction?->receipt_number }}</td>
-                        <td class="px-3 py-3 font-bold">₱{{ number_format($refund->total_refund_amount, 2) }}</td>
-                        <td class="px-3 py-3 capitalize">{{ $refund->return_condition }}</td>
-                        <td class="px-3 py-3">{{ $state }}</td>
-                        <td class="px-3 py-3">
-                            @if (! $refund->is_approved && ! $refund->approved_by)
-                                <form method="POST" action="{{ route('owner.refunds.approve', $refund) }}" class="inline">@csrf<button class="text-xs font-bold text-agri-700">Approve</button></form>
-                                <form method="POST" action="{{ route('owner.refunds.reject', $refund) }}" class="ml-2 inline">@csrf<button class="text-xs font-bold text-red-600">Reject</button></form>
-                            @else
-                                <span class="text-xs text-slate-400">—</span>
-                            @endif
-                        </td>
+                        <th class="px-5 py-4">ID</th>
+                        <th class="px-3 py-4">Receipt</th>
+                        <th class="px-3 py-4">Amount</th>
+                        <th class="px-3 py-4">Condition</th>
+                        <th class="px-3 py-4">Status</th>
+                        <th class="px-5 py-4 text-right">Actions</th>
                     </tr>
-                @empty
-                    <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">No refunds.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-        <div class="border-t border-slate-100 px-4 py-3">{{ $refunds->links() }}</div>
-    </section>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($refunds as $refund)
+                        @php
+                            $state = $refund->is_approved ? 'Approved' : ($refund->approved_by ? 'Rejected' : 'Pending');
+                            $chip = $state === 'Approved' ? 'chip-green' : ($state === 'Rejected' ? 'chip-rose' : 'chip-amber');
+                        @endphp
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="px-5 py-4 font-semibold">#{{ $refund->refund_id }}</td>
+                            <td class="px-3 py-4">{{ $refund->transaction?->receipt_number }}</td>
+                            <td class="px-3 py-4 font-bold text-slate-900">₱{{ number_format($refund->total_refund_amount, 2) }}</td>
+                            <td class="px-3 py-4"><span class="chip chip-slate capitalize">{{ $refund->return_condition }}</span></td>
+                            <td class="px-3 py-4"><span class="chip {{ $chip }}">{{ $state }}</span></td>
+                            <td class="px-5 py-4">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <a href="{{ route('documents.refunds', $refund) }}" class="btn btn-sm btn-outline-agri" target="_blank" rel="noopener">Receipt</a>
+                                    @if (! $refund->is_approved && ! $refund->approved_by)
+                                        <form method="POST" action="{{ route('owner.refunds.approve', $refund) }}">@csrf
+                                            <button class="btn btn-sm btn-primary"><i data-lucide="check" class="h-3.5 w-3.5"></i> Approve</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('owner.refunds.reject', $refund) }}">@csrf
+                                            <button class="btn btn-sm btn-rose"><i data-lucide="x" class="h-3.5 w-3.5"></i> Reject</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="px-5 py-12 text-center text-slate-500">No refunds.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="border-t border-slate-100 px-5 py-3">{{ $refunds->links() }}</div>
+    </div>
 </main>
 @endsection

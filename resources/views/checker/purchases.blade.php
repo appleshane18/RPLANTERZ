@@ -5,15 +5,19 @@
 @section('subheading', 'Record restocks and create inventory batches.')
 
 @section('content')
-<main class="mx-auto max-w-[1200px] space-y-5 p-4 sm:p-6 lg:p-8">
+<main class="page-shell mx-auto max-w-[1200px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#purchasePrintArea', 'label' => 'Print Form'])
+    </div>
     <section class="soft-card overflow-hidden">
+        <div id="purchasePrintArea" data-export-name="Purchase-Form">
         <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p class="section-kicker">New Stock Receipt</p>
                 <h2 class="mt-1 text-xl font-extrabold text-slate-900">Add Purchase</h2>
                 <p class="mt-1 text-sm text-slate-500">Saving this form creates a new FIFO stock batch.</p>
             </div>
-            <span class="inline-flex items-center gap-2 rounded-full bg-agri-50 px-4 py-2 text-xs font-bold text-agri-700">
+            <span class="chip chip-green">
                 <i data-lucide="truck" class="h-4 w-4"></i>
                 {{ $branch?->branch_name ?? 'Branch' }} receiving
             </span>
@@ -25,12 +29,12 @@
                 <label class="block lg:col-span-2">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Supplier name</span>
                     <input name="supplier_name" required value="{{ old('supplier_name') }}"
-                        class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                        class="field" />
                 </label>
                 <label class="block lg:col-span-3">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Product</span>
                     <select id="purchaseProduct" name="product_id" required
-                        class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm outline-none focus:border-agri-500">
+                        class="field">
                         <option value="">Select product</option>
                         @foreach ($products as $product)
                             <option value="{{ $product['product_id'] }}"
@@ -44,20 +48,20 @@
                 <label class="block">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Quantity</span>
                     <input id="purchaseQty" type="number" min="1" name="quantity" value="{{ old('quantity', 1) }}" required
-                        class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                        class="field" />
                 </label>
                 <label class="block lg:col-span-2">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Dealer's price per unit</span>
                     <div class="relative">
                         <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">₱</span>
                         <input id="purchaseCost" type="number" step="0.01" min="0" name="unit_cost" value="{{ old('unit_cost') }}" required
-                            class="h-12 w-full rounded-lg border border-slate-300 pl-9 pr-4 text-sm font-bold outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
+                            class="field pl-9 font-bold" />
                     </div>
                 </label>
                 <label class="block lg:col-span-2">
                     <span class="mb-2 block text-sm font-bold text-slate-700">Date received</span>
                     <input type="date" name="date_received" value="{{ old('date_received', now()->toDateString()) }}" required
-                        class="h-12 w-full rounded-lg border border-slate-300 px-4 text-sm outline-none focus:border-agri-500" />
+                        class="field" />
                 </label>
             </div>
 
@@ -118,21 +122,25 @@
                 <p id="resultingSell" class="mt-3 text-sm font-semibold text-amber-900"></p>
             </div>
 
-            <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="no-print flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p class="flex items-center gap-2 text-xs text-slate-500">
                     <i data-lucide="info" class="h-4 w-4 text-agri-600"></i>
                     The new stock batch will be sold using FIFO.
                 </p>
                 <button type="submit"
-                    class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-agri-500 px-5 text-sm font-bold text-white hover:bg-agri-600">
+                    class="btn btn-primary">
                     <i data-lucide="plus" class="h-4 w-4"></i>
                     Save Purchase & Create Batch
                 </button>
             </div>
         </form>
+        </div>
     </section>
 
-    <section class="soft-card overflow-hidden">
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+    </div>
+    <div id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Checker-Purchases">
         <div class="border-b border-slate-100 px-5 py-4">
             <p class="section-kicker">Batch History</p>
             <h2 class="mt-1 text-lg font-extrabold text-slate-900">Recent purchases</h2>
@@ -148,6 +156,7 @@
                         <th class="px-5 py-4 text-right">Remaining</th>
                         <th class="px-5 py-4 text-right">Unit Cost</th>
                         <th class="px-5 py-4">Date</th>
+                        <th class="px-5 py-4">Receipt</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -160,15 +169,18 @@
                             <td class="px-5 py-4 text-right font-extrabold">{{ $batch->quantity_remaining }}</td>
                             <td class="px-5 py-4 text-right">₱{{ number_format((float) $batch->unit_cost, 2) }}</td>
                             <td class="px-5 py-4 text-slate-500">{{ optional($batch->date_received)->format('M d, Y') }}</td>
+                            <td class="px-5 py-4">
+                                <a href="{{ route('documents.purchases', $batch) }}" class="btn btn-sm btn-outline-agri" target="_blank" rel="noopener">Receipt</a>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="px-5 py-14 text-center text-slate-500">No purchases yet.</td></tr>
+                        <tr><td colspan="8" class="px-5 py-14 text-center text-slate-500">No purchases yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         <div class="border-t border-slate-100 px-5 py-4">{{ $batches->links() }}</div>
-    </section>
+    </div>
 </main>
 @endsection
 

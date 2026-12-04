@@ -3,31 +3,51 @@
 @section('heading', 'Products')
 @section('subheading', 'Catalog with total stock across branches.')
 @section('content')
-<main class="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
-    <form class="soft-card flex gap-3 p-4">
-        <input type="search" name="search" value="{{ $search }}" placeholder="Name, category, barcode" class="h-11 flex-1 rounded-lg border border-slate-300 px-3 text-sm" />
-        <button class="h-11 rounded-lg bg-agri-500 px-4 text-sm font-bold text-white">Search</button>
+<main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <form class="soft-card flex flex-wrap items-end gap-3 p-4">
+        <div class="min-w-[240px] flex-1">
+            <p class="section-kicker mb-2">Catalog</p>
+            <input type="search" name="search" value="{{ $search }}" placeholder="Name, category, barcode" class="field" />
+        </div>
+        <button type="submit" class="btn btn-sky"><i data-lucide="search" class="h-4 w-4"></i> Search</button>
     </form>
-    <section class="soft-card overflow-x-auto">
-        <table class="min-w-full text-left text-sm">
-            <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
-                <tr><th class="px-4 py-3">Product</th><th class="px-3 py-3">Category</th><th class="px-3 py-3">Cost</th><th class="px-3 py-3">Price</th><th class="px-3 py-3">Total stock</th></tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @forelse ($products as $product)
-                    <tr>
-                        <td class="px-4 py-3 font-semibold">{{ $product->name }}</td>
-                        <td class="px-3 py-3">{{ $product->category }}</td>
-                        <td class="px-3 py-3">₱{{ number_format($product->cost_price, 2) }}</td>
-                        <td class="px-3 py-3">₱{{ number_format($product->selling_price, 2) }}</td>
-                        <td class="px-3 py-3 font-bold">{{ number_format((int) ($product->total_stock ?? 0)) }} {{ $product->unit_of_measure }}</td>
-                    </tr>
-                @empty
-                    <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No products.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-        <div class="border-t border-slate-100 px-4 py-3">{{ $products->links() }}</div>
-    </section>
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+    </div>
+    <div id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Owner-Products">
+        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div>
+                <p class="section-kicker">Inventory</p>
+                <h3 class="font-extrabold text-slate-900">All products</h3>
+            </div>
+            <span class="chip chip-teal">Stock rollup</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm">
+                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
+                    <tr><th class="px-5 py-4">Product</th><th class="px-3 py-4">Category</th><th class="px-3 py-4">Cost</th><th class="px-3 py-4">Price</th><th class="px-3 py-4">Total stock</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($products as $product)
+                        <tr class="transition hover:bg-slate-50/80">
+                            <td class="px-5 py-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="icon-tile tile-green"><i data-lucide="package" class="h-5 w-5"></i></span>
+                                    <span class="font-semibold text-slate-900">{{ $product->name }}</span>
+                                </div>
+                            </td>
+                            <td class="px-3 py-4"><span class="chip chip-slate">{{ $product->category }}</span></td>
+                            <td class="px-3 py-4 text-slate-600">₱{{ number_format($product->cost_price, 2) }}</td>
+                            <td class="px-3 py-4 font-semibold text-slate-900">₱{{ number_format($product->selling_price, 2) }}</td>
+                            <td class="px-3 py-4"><span class="chip chip-green">{{ number_format((int) ($product->total_stock ?? 0)) }} {{ $product->unit_of_measure }}</span></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="px-5 py-12 text-center text-slate-500">No products.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="border-t border-slate-100 px-5 py-4">{{ $products->links() }}</div>
+    </div>
 </main>
 @endsection

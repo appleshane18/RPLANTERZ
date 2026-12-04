@@ -5,29 +5,25 @@
 @section('subheading', 'Review pending receipts, discrepancies, and recent stock movements.')
 
 @section('content')
-<main class="space-y-5 p-4 sm:p-6 lg:p-8">
+<main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <div class="no-print flex justify-end">
+        @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
+    </div>
+    <div id="exportableDocument" class="space-y-5" data-export-name="Checker-Sync-Review">
     <section class="grid gap-4 sm:grid-cols-3">
-        <article class="soft-card flex items-center gap-4 p-5">
-            <span class="grid h-12 w-12 place-items-center rounded-xl bg-blue-50 text-blue-600"><i data-lucide="truck" class="h-6 w-6"></i></span>
-            <div>
-                <p class="text-sm font-semibold text-slate-500">Pending Incoming</p>
-                <strong class="mt-1 block text-2xl text-slate-900">{{ $pendingIncoming->count() }}</strong>
-            </div>
-        </article>
-        <article class="soft-card flex items-center gap-4 p-5">
-            <span class="grid h-12 w-12 place-items-center rounded-xl bg-amber-50 text-amber-600"><i data-lucide="triangle-alert" class="h-6 w-6"></i></span>
-            <div>
-                <p class="text-sm font-semibold text-slate-500">Discrepancies</p>
-                <strong class="mt-1 block text-2xl text-amber-700">{{ $discrepancies->count() }}</strong>
-            </div>
-        </article>
-        <article class="soft-card flex items-center gap-4 p-5">
-            <span class="grid h-12 w-12 place-items-center rounded-xl bg-agri-50 text-agri-700"><i data-lucide="shopping-bag" class="h-6 w-6"></i></span>
-            <div>
-                <p class="text-sm font-semibold text-slate-500">Recent Purchases</p>
-                <strong class="mt-1 block text-2xl text-slate-900">{{ $recentPurchases->count() }}</strong>
-            </div>
-        </article>
+        @foreach ([
+            ['Pending Incoming', $pendingIncoming->count(), 'truck', 'tile-sky'],
+            ['Discrepancies', $discrepancies->count(), 'triangle-alert', 'tile-amber'],
+            ['Recent Purchases', $recentPurchases->count(), 'shopping-bag', 'tile-green'],
+        ] as [$label, $count, $icon, $tile])
+            <article class="soft-card kpi-card flex items-center gap-4 p-5">
+                <span class="icon-tile {{ $tile }}"><i data-lucide="{{ $icon }}" class="h-6 w-6"></i></span>
+                <div>
+                    <p class="section-kicker">{{ $label }}</p>
+                    <strong class="mt-1 block text-2xl text-slate-900">{{ $count }}</strong>
+                </div>
+            </article>
+        @endforeach
     </section>
 
     <section class="soft-card overflow-hidden">
@@ -36,20 +32,19 @@
                 <p class="section-kicker">Incoming</p>
                 <h2 class="mt-1 text-lg font-extrabold text-slate-900">Pending transfers</h2>
             </div>
-            <a href="{{ route('checker.transfers.index', ['tab' => 'incoming']) }}" class="text-xs font-bold text-agri-700 hover:underline">Open transfers</a>
+            <a href="{{ route('checker.transfers.index', ['tab' => 'incoming']) }}" class="btn btn-sm btn-sky">Open transfers</a>
         </div>
         <div class="divide-y divide-slate-100">
             @forelse ($pendingIncoming as $transfer)
                 <div class="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-50/80">
                     <div class="flex items-center gap-3">
-                        <span class="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><i data-lucide="truck" class="h-5 w-5"></i></span>
+                        <span class="icon-tile tile-sky"><i data-lucide="truck" class="h-5 w-5"></i></span>
                         <div>
                             <strong class="block text-sm text-slate-800">{{ $transfer->referenceCode() }} · {{ $transfer->product?->name }}</strong>
                             <small class="text-xs text-slate-500">From {{ $transfer->sourceBranch?->branch_name }} · x{{ $transfer->quantity_sent }}</small>
                         </div>
                     </div>
-                    <a href="{{ route('checker.transfers.index', ['tab' => 'incoming']) }}"
-                        class="rounded-lg bg-agri-50 px-3 py-2 text-xs font-bold text-agri-700 hover:bg-agri-100">Receive</a>
+                    <a href="{{ route('checker.transfers.index', ['tab' => 'incoming']) }}" class="btn btn-sm btn-teal">Receive</a>
                 </div>
             @empty
                 <div class="px-5 py-12 text-center text-sm text-slate-500">Nothing pending.</div>
@@ -67,7 +62,7 @@
                 @forelse ($discrepancies as $transfer)
                     <div class="px-5 py-4">
                         <strong class="block text-sm text-slate-800">{{ $transfer->referenceCode() }} · {{ $transfer->product?->name }}</strong>
-                        <p class="mt-1 text-xs font-semibold text-amber-700">Short by {{ $transfer->discrepancy_quantity }} · {{ $transfer->discrepancy_reason }}</p>
+                        <p class="mt-2"><span class="chip chip-amber">Short {{ $transfer->discrepancy_quantity }}</span> <span class="text-xs text-slate-600">{{ $transfer->discrepancy_reason }}</span></p>
                     </div>
                 @empty
                     <div class="px-5 py-12 text-center text-sm text-slate-500">No discrepancies.</div>
@@ -83,22 +78,25 @@
             <div class="divide-y divide-slate-100">
                 @foreach ($recentPurchases as $batch)
                     <div class="px-5 py-4">
-                        <div class="flex items-start gap-3">
-                            <span class="mt-0.5 grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i></span>
-                            <div>
-                                <strong class="block text-sm text-slate-800">Purchase · {{ $batch->product?->name }}</strong>
-                                <p class="mt-1 text-xs text-slate-500">+{{ $batch->quantity_received }} · {{ $batch->batch_name }}</p>
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <span class="icon-tile tile-green"><i data-lucide="plus" class="h-4 w-4"></i></span>
+                                <div>
+                                    <strong class="block text-sm text-slate-800">Purchase · {{ $batch->product?->name }}</strong>
+                                    <p class="mt-1 text-xs text-slate-500"><span class="chip chip-green">+{{ $batch->quantity_received }}</span> {{ $batch->batch_name }}</p>
+                                </div>
                             </div>
+                            <a href="{{ route('documents.purchases', $batch) }}" class="btn btn-sm btn-outline-agri shrink-0" target="_blank" rel="noopener">Receipt</a>
                         </div>
                     </div>
                 @endforeach
                 @foreach ($recentAdjustments as $adjustment)
                     <div class="px-5 py-4">
                         <div class="flex items-start gap-3">
-                            <span class="mt-0.5 grid h-8 w-8 place-items-center rounded-lg bg-red-50 text-red-600"><i data-lucide="minus" class="h-4 w-4"></i></span>
+                            <span class="icon-tile tile-rose"><i data-lucide="minus" class="h-4 w-4"></i></span>
                             <div>
                                 <strong class="block text-sm text-slate-800">Adjustment · {{ $adjustment->product?->name }}</strong>
-                                <p class="mt-1 text-xs text-slate-500">-{{ $adjustment->quantity }} · {{ $adjustment->reason }}</p>
+                                <p class="mt-1 text-xs text-slate-500"><span class="chip chip-rose">-{{ $adjustment->quantity }}</span> {{ $adjustment->reason }}</p>
                             </div>
                         </div>
                     </div>
@@ -109,5 +107,6 @@
             </div>
         </div>
     </section>
+    </div>
 </main>
 @endsection

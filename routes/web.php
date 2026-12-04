@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\Cashier\ExpenseController as CashierExpenseController;
 use App\Http\Controllers\Cashier\NotificationController as CashierNotificationController;
 use App\Http\Controllers\Cashier\PendingSyncController as CashierPendingSyncController;
@@ -57,6 +58,23 @@ Route::middleware('auth')->group(function () {
 
     // Protected Routes (dapat tapos na sa forced password change)
     Route::middleware('force.password.change')->group(function () {
+
+        // Printable documents / receipts (Owner, Cashier, Checker)
+        Route::prefix('documents')->name('documents.')->group(function () {
+            Route::get('/sales/{sale}', [DocumentController::class, 'saleReceipt'])->name('sales');
+            Route::get('/refunds/{refund}', [DocumentController::class, 'refundReceipt'])->name('refunds');
+            Route::get('/expenses/{expense}', [DocumentController::class, 'expenseVoucher'])->name('expenses');
+            Route::get('/transfers/{transfer}', [DocumentController::class, 'transferReceipt'])->name('transfers');
+            Route::get('/purchases/{batch}', [DocumentController::class, 'purchaseReceipt'])->name('purchases');
+            Route::get('/receivables/{receivable}/payments/{payment}', [DocumentController::class, 'receivableReceipt'])->name('receivables');
+
+            Route::prefix('bir')->name('bir.')->group(function () {
+                Route::get('/percentage-tax', [DocumentController::class, 'birPercentageTax'])->name('percentage-tax');
+                Route::get('/income-tax', [DocumentController::class, 'birIncomeTax'])->name('income-tax');
+                Route::get('/sales-book', [DocumentController::class, 'birSalesBook'])->name('sales-book');
+                Route::get('/inventory-list', [DocumentController::class, 'birInventoryList'])->name('inventory-list');
+            });
+        });
 
         // Owner Routes
         Route::middleware('role:owner')->prefix('owner')->name('owner.')->group(function () {

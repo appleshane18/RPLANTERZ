@@ -3,61 +3,74 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
-use App\Models\Inventory;
-use App\Models\SalesTransaction;
+use App\Models\Branch;
+use App\Services\BirReportService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BirReportController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, BirReportService $bir): View
     {
-        $from = $request->query('from', now()->startOfYear()->toDateString());
+        $report = $request->query('report', 'overview');
+        $allowed = ['overview', 'percentage-tax', 'income-tax', 'sales-book', 'inventory-list'];
+        if (! in_array($report, $allowed, true)) {
+            $report = 'overview';
+        }
+
+        $from = $request->query('from', now()->startOfQuarter()->toDateString());
         $to = $request->query('to', now()->toDateString());
+        $branchId = $request->filled('branch_id') ? (int) $request->query('branch_id') : null;
 
-        $grossSales = (float) SalesTransaction::query()
-            ->whereBetween('transaction_date', [$from.' 00:00:00', $to.' 23:59:59'])
-            ->sum('total_amount');
-
-        $percentageTax = round($grossSales * 0.03, 2);
-
-        $salesBook = SalesTransaction::query()
-            ->with(['branch', 'cashier'])
-            ->whereBetween('transaction_date', [$from.' 00:00:00', $to.' 23:59:59'])
-            ->orderBy('transaction_date')
-            ->paginate(50, ['*'], 'sales_page')
-            ->withQueryString();
-
-        $inventoryList = Inventory::query()
-            ->with(['product', 'branch'])
-            ->where('quantity', '>', 0)
-            ->get()
-            ->map(function (Inventory $row) {
-                $cost = (float) ($row->product?->cost_price ?? 0);
-                $qty = (int) $row->quantity;
-
-                return [
-                    'product' => $row->product?->name,
-                    'branch' => $row->branch?->branch_name,
-                    'quantity' => $qty,
-                    'unit_cost' => $cost,
-                    'total_cost' => round($qty * $cost, 2),
-                ];
-            })
-            ->sortBy('product')
-            ->values();
-
-        $inventoryTotal = round($inventoryList->sum('total_cost'), 2);
+        $data = $bir->build($from, $to, $branchId);
 
         return view('owner.bir', [
             'active' => 'bir',
-            'from' => $from,
-            'to' => $to,
-            'grossSales' => $grossSales,
-            'percentageTax' => $percentageTax,
-            'salesBook' => $salesBook,
-            'inventoryList' => $inventoryList,
-            'inventoryTotal' => $inventoryTotal,
+            'report' => $report,
+            'branches' => Branch::orderBy('branch_name')->get(),
+            ...$data,
+            'categories' => [
+                [
+                    'key' => 'percentage-tax',
+                    'title' => 'Percentage Tax',
+                    'form' => 'BIR Form 2551Q',
+                    'blurb' => 'Quarterly 3% Non-VAT percentage tax computation from gross sales.',
+                    'icon' => 'percent',
+                    'tone' => 'amber',
+                    'amount' => $data['percentageTax'],
+                    'amount_label' => 'Tax due (reference)',
+                ],
+                [
+                    'key' => 'income-tax',
+                    'title' => 'Income Tax Reference',
+                    'form' => 'Annual / Quarterly Income Tax',
+                    'blurb' => 'Gross sales, COGS, expenses, and taxable income for owner filing prep.',
+                    'icon' => 'calculator',
+                    'tone' => 'sky',
+                    'amount' => $data['taxableIncome'],
+                    'amount_label' => 'Taxable income (reference)',
+                ],
+                [
+                    'key' => 'sales-book',
+                    'title' => 'Sales Book',
+                    'form' => 'Books of Accounts · Sales Register',
+                    'blurb' => 'Chronological listing of sales receipts for the selected period.',
+                    'icon' => 'book-open',
+                    'tone' => 'teal',
+                    'amount' => $data['grossSales'],
+                    'amount_label' => 'Gross sales',
+                ],
+                [
+                    'key' => 'inventory-list',
+                    'title' => 'Annual Inventory List',
+                    'form' => 'RMC No. 57-2015 reference',
+                    'blurb' => 'On-hand stock valued at unit cost for annual inventory listing.',
+                    'icon' => 'boxes',
+                    'tone' => 'green',
+                    'amount' => $data['inventoryTotal'],
+                    'amount_label' => 'Inventory value',
+                ],
+            ],
         ]);
     }
 }

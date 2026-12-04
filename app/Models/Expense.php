@@ -11,6 +11,11 @@ class Expense extends Model
 
     public $timestamps = false;
 
+    public function getRouteKeyName(): string
+    {
+        return 'expense_id';
+    }
+
     protected $fillable = [
         'branch_id',
         'encoded_by',
