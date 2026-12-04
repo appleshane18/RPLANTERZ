@@ -17,6 +17,8 @@
         </button>
     </form>
 
+    <div id="offlineSalesSummary"></div>
+
     <div class="no-print flex justify-end">
         @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
     </div>
@@ -43,6 +45,7 @@
         <div class="border-b border-slate-100 px-5 py-4">
             <p class="section-kicker">Detail</p>
             <h2 class="text-lg font-extrabold text-slate-900">Sales for {{ \Illuminate\Support\Carbon::parse($date)->format('M d, Y') }}</h2>
+            <p class="mt-1 text-xs text-slate-500">Server totals above. Local pending offline sales for today are listed separately below when present.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[700px] text-left text-sm">
@@ -54,7 +57,7 @@
                         <th class="px-5 py-4 text-right">Total</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody id="dailySalesBody" class="divide-y divide-slate-100">
                     @forelse ($sales as $sale)
                         <tr class="hover:bg-slate-50/80">
                             <td class="px-5 py-4 font-semibold">{{ $sale->receipt_number }}</td>
@@ -71,6 +74,55 @@
             </table>
         </div>
     </section>
+
+    <section class="soft-card overflow-hidden">
+        <div class="border-b border-amber-100 bg-amber-50/40 px-5 py-4">
+            <p class="section-kicker text-amber-700">Offline pending</p>
+            <h2 class="text-lg font-extrabold text-slate-900">Temporarily stored sales (not in server totals yet)</h2>
+        </div>
+        <div id="dailyOfflinePendingList" class="divide-y divide-slate-100"></div>
+    </section>
     </div>
 </main>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const selectedDate = @json($date);
+    const pendingSyncUrl = @json(route('cashier.pending-sync.index'));
+
+    async function hydrateOffline() {
+        if (!window.RplanterzOfflineUi || typeof getPendingSales !== 'function') return;
+
+        await window.RplanterzOfflineUi.renderPendingSummary('#offlineSalesSummary', {
+            linkHtml: '<a href="' + pendingSyncUrl + '" class="mt-2 inline-flex text-xs font-bold text-amber-800 underline">Review & sync</a>',
+        });
+
+        const pending = await getPendingSales();
+        const forDate = pending.filter(function (sale) {
+            if (!sale.queued_at) return true;
+            return String(sale.queued_at).slice(0, 10) === selectedDate;
+        });
+
+        const list = document.getElementById('dailyOfflinePendingList');
+        if (!list) return;
+
+        if (!forDate.length) {
+            list.innerHTML = '<div class="px-5 py-10 text-center text-sm text-slate-500">No local offline sales for this date.</div>';
+            return;
+        }
+
+        list.innerHTML = forDate.map(function (sale) {
+            return window.RplanterzOfflineUi.saleCardHtml(sale, { showActions: true });
+        }).join('');
+        window.RplanterzOfflineUi.bindPrintButtons(list);
+        lucide.createIcons();
+    }
+
+    window.addEventListener('online', hydrateOffline);
+    window.addEventListener('offline', hydrateOffline);
+    hydrateOffline();
+})();
+</script>
+@endpush

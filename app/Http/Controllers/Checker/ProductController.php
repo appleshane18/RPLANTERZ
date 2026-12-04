@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Services\InventoryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -104,6 +105,32 @@ class ProductController extends Controller
             ->with('success', 'Product updated successfully.');
     }
 
+    public function checkBarcode(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'barcode' => ['required', 'string', 'max:64'],
+            'exclude_id' => ['nullable', 'integer'],
+        ]);
+
+        $barcode = trim($data['barcode']);
+        $excludeId = isset($data['exclude_id']) ? (int) $data['exclude_id'] : null;
+
+        $existing = Product::query()
+            ->where('barcode', $barcode)
+            ->when($excludeId, fn ($q) => $q->where('product_id', '!=', $excludeId))
+            ->first(['product_id', 'name', 'barcode']);
+
+        return response()->json([
+            'available' => $existing === null,
+            'barcode' => $barcode,
+            'product' => $existing ? [
+                'product_id' => (int) $existing->product_id,
+                'name' => $existing->name,
+                'barcode' => $existing->barcode,
+            ] : null,
+        ]);
+    }
+
     private function validatedProduct(Request $request, ?Product $product = null): array
     {
         $barcodeRule = ['nullable', 'string', 'max:64'];
@@ -125,6 +152,8 @@ class ProductController extends Controller
             'barcode' => $barcodeRule,
             'initial_quantity' => ['nullable', 'integer', 'min:0'],
             'reorder_level' => ['nullable', 'integer', 'min:0'],
+        ], [
+            'barcode.unique' => 'This barcode is already registered to another product. Use a different barcode.',
         ]);
     }
 

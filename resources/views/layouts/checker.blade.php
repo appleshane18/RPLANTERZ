@@ -5,33 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>@yield('title', 'Checker') | RPLANTERZ</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        agri: {
-                            50: "#edf8ef",
-                            100: "#d8efdc",
-                            200: "#b5dfbd",
-                            500: "#2e7d32",
-                            600: "#24813a",
-                            700: "#176b31",
-                            800: "#104c29",
-                            900: "#0a3820",
-                        },
-                    },
-                    boxShadow: {
-                        card: "0 5px 22px rgba(26, 61, 37, 0.07)",
-                        sidebar: "8px 0 28px rgba(7, 39, 22, 0.14)",
-                    },
-                },
-            },
-        };
-    </script>
+    @include('partials.head-assets')
     <style>
         body { min-width: 320px; }
         .sidebar-scrollbar::-webkit-scrollbar { width: 5px; }
@@ -61,21 +35,35 @@
         ->implode('') ?: 'CH';
     $active = $active ?? '';
     $pendingTransfers = $pendingTransfers
-        ?? \App\Models\StockTransfer::query()
-            ->where('destination_branch_id', $currentUser?->branch_id)
-            ->where('status', 'pending')
-            ->count();
+        ?? (int) cache()->remember(
+            'checker_pending_transfers_'.$currentUser?->branch_id,
+            15,
+            fn () => \App\Models\StockTransfer::query()
+                ->where('destination_branch_id', $currentUser?->branch_id)
+                ->where('status', 'pending')
+                ->count()
+        );
     $unreadNotifications = $unreadNotifications
-        ?? \App\Models\Notification::query()
-            ->where('user_id', $currentUser?->user_id)
-            ->where('is_read', false)
-            ->count();
-    $syncReviewCount = $pendingTransfers
-        + \App\Models\StockTransfer::query()
-            ->where('destination_branch_id', $currentUser?->branch_id)
-            ->where('status', 'completed')
-            ->where('discrepancy_quantity', '>', 0)
-            ->count();
+        ?? (int) cache()->remember(
+            'unread_notifications_'.$currentUser?->user_id,
+            20,
+            fn () => \App\Models\Notification::query()
+                ->where('user_id', $currentUser?->user_id)
+                ->where('is_read', false)
+                ->count()
+        );
+    $syncReviewCount = (int) cache()->remember(
+        'checker_sync_review_'.$currentUser?->branch_id,
+        15,
+        function () use ($currentUser, $pendingTransfers) {
+            return $pendingTransfers
+                + \App\Models\StockTransfer::query()
+                    ->where('destination_branch_id', $currentUser?->branch_id)
+                    ->where('status', 'completed')
+                    ->where('discrepancy_quantity', '>', 0)
+                    ->count();
+        }
+    );
 @endphp
 
 <div class="min-h-screen">
@@ -150,12 +138,6 @@
                     {{ $syncReviewCount }}
                 </span>
             </a>
-            <a href="{{ route('checker.notifications.index') }}" class="{{ $base }} {{ $active === 'notifications' ? $on : $off }}">
-                <i data-lucide="bell" class="h-5 w-5"></i> Notifications
-                <span class="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-amber-950">
-                    {{ $unreadNotifications }}
-                </span>
-            </a>
         </nav>
 
         <div class="m-4 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -223,8 +205,10 @@
     </div>
 </div>
 
+<script src="{{ asset('js/user-menu.js') }}"></script>
+<script src="{{ asset('js/document-export.js') }}"></script>
+@include('partials.foot-assets')
 <script>
-    lucide.createIcons();
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebarBackdrop');
     document.getElementById('openSidebar')?.addEventListener('click', () => {
@@ -240,8 +224,6 @@
         backdrop.classList.add('hidden');
     });
 </script>
-<script src="{{ asset('js/user-menu.js') }}"></script>
-<script src="{{ asset('js/document-export.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

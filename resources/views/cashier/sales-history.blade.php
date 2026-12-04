@@ -5,7 +5,9 @@
 @section('subheading', 'Your completed transactions for this branch.')
 
 @section('content')
-<main class="page-shell p-4 sm:p-6 lg:p-8">
+<main class="page-shell p-4 sm:p-6 lg:p-8 space-y-5">
+    <div id="offlineSalesSummary"></div>
+
     <div class="no-print flex justify-end">
         @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
     </div>
@@ -13,6 +15,7 @@
         <div class="border-b border-slate-100 px-5 py-4">
             <p class="section-kicker">Cashier Sales</p>
             <h2 class="mt-1 text-lg font-extrabold text-slate-900">Transaction log</h2>
+            <p class="mt-1 text-xs text-slate-500">Includes server sales plus temporarily stored offline sales from this device.</p>
         </div>
 
         <div class="overflow-x-auto">
@@ -29,7 +32,7 @@
                         <th class="px-5 py-4">Receipt</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody id="salesHistoryBody" class="divide-y divide-slate-100">
                     @forelse ($sales as $sale)
                         @php
                             $payChip = strtolower((string) $sale->payment_method) === 'credit' ? 'chip-violet' : 'chip-green';
@@ -74,3 +77,23 @@
     </div>
 </main>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const pendingSyncUrl = @json(route('cashier.pending-sync.index'));
+
+    async function hydrateOfflineSales() {
+        if (!window.RplanterzOfflineUi) return;
+        await window.RplanterzOfflineUi.renderPendingSummary('#offlineSalesSummary', {
+            linkHtml: '<a href="' + pendingSyncUrl + '" class="mt-2 inline-flex text-xs font-bold text-amber-800 underline">Open Pending Sync</a>',
+        });
+        await window.RplanterzOfflineUi.injectPendingIntoSalesTable('#salesHistoryBody');
+    }
+
+    window.addEventListener('online', hydrateOfflineSales);
+    window.addEventListener('offline', hydrateOfflineSales);
+    hydrateOfflineSales();
+})();
+</script>
+@endpush

@@ -7,12 +7,32 @@ export default {
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
+        './public/js/**/*.js',
     ],
 
     theme: {
         extend: {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+            },
+            colors: {
+                agri: {
+                    50: '#edf8ef',
+                    100: '#d8efdc',
+                    200: '#b5dfbd',
+                    500: '#2e7d32',
+                    600: '#24813a',
+                    700: '#176b31',
+                    800: '#104c29',
+                    900: '#0a3820',
+                },
+            },
+            boxShadow: {
+                card: '0 5px 22px rgba(26, 61, 37, 0.07)',
+                sidebar: '8px 0 28px rgba(7, 39, 22, 0.14)',
+            },
+            maxWidth: {
+                shell: '72rem',
             },
         },
     },

@@ -5,33 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>@yield('title', 'Owner') | RPLANTERZ</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        agri: {
-                            50: "#edf8ef",
-                            100: "#d8efdc",
-                            200: "#b5dfbd",
-                            500: "#2e7d32",
-                            600: "#24813a",
-                            700: "#176b31",
-                            800: "#104c29",
-                            900: "#0a3820",
-                        },
-                    },
-                    boxShadow: {
-                        card: "0 5px 22px rgba(26, 61, 37, 0.07)",
-                        sidebar: "8px 0 28px rgba(7, 39, 22, 0.14)",
-                    },
-                },
-            },
-        };
-    </script>
+    @include('partials.head-assets')
     <style>
         body { min-width: 320px; }
         .sidebar-scrollbar::-webkit-scrollbar { width: 5px; }
@@ -143,16 +117,16 @@
     </div>
 </div>
 
+<script src="{{ asset('js/user-menu.js') }}"></script>
+<script src="{{ asset('js/document-export.js') }}"></script>
+@include('partials.foot-assets')
 <script>
-    lucide.createIcons();
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebarBackdrop');
     document.getElementById('openSidebar')?.addEventListener('click', () => { sidebar.classList.remove('-translate-x-full'); backdrop.classList.remove('hidden'); });
     document.getElementById('closeSidebar')?.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); });
     backdrop?.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); });
 </script>
-<script src="{{ asset('js/user-menu.js') }}"></script>
-<script src="{{ asset('js/document-export.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

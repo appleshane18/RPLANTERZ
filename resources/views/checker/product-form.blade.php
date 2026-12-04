@@ -147,8 +147,12 @@
                         <span class="mb-2 block text-sm font-bold text-slate-700">Barcode number</span>
                         <input id="barcodeInput" name="barcode" value="{{ old('barcode', $product?->barcode) }}"
                             placeholder="Leave blank to auto-generate on save"
-                            class="h-12 w-full rounded-lg border border-slate-300 px-4 font-mono text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50" />
-                        <small class="mt-1 block text-[11px] text-slate-400">If no code is scanned, the system generates one automatically.</small>
+                            class="h-12 w-full rounded-lg border border-slate-300 px-4 font-mono text-sm outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-50 @error('barcode') border-red-400 @enderror" />
+                        <p id="barcodeLiveStatus" class="mt-2 hidden text-xs font-semibold"></p>
+                        @error('barcode')
+                            <p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>
+                        @enderror
+                        <small class="mt-1 block text-[11px] text-slate-400">Each barcode must be unique. Blank = auto-generate. You cannot reuse a barcode already registered to another product.</small>
                     </label>
                 </div>
             </section>
@@ -215,14 +219,15 @@
                 <i data-lucide="x" class="h-4 w-4"></i>
             </button>
         </div>
-        <div id="productBarcodeReader" class="mt-4 min-h-[260px] overflow-hidden rounded-xl bg-slate-900"></div>
+        <div id="productBarcodeReader" class="mt-4 min-h-[260px] overflow-hidden rounded-xl border-2 border-slate-700 bg-slate-900"></div>
+        <div id="productScannerAlert" class="mt-3 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert"></div>
         <p id="productScannerStatus" class="mt-3 text-sm text-slate-500">Camera idle.</p>
     </div>
 </div>
 @endsection
 
 @push('head')
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+{{-- html5-qrcode is lazy-loaded when scanner opens --}}
 @endpush
 
 @push('scripts')
@@ -289,22 +294,130 @@
     refreshPricingUi();
 
     let scanner = null;
+    let noBarcodeTimer = null;
+    let lastSeenAt = 0;
+    let checkingBarcode = false;
     const modal = document.getElementById('productScannerModal');
     const status = document.getElementById('productScannerStatus');
+    const alertBox = document.getElementById('productScannerAlert');
     const barcodeInput = document.getElementById('barcodeInput');
+    const liveStatus = document.getElementById('barcodeLiveStatus');
+    const reader = document.getElementById('productBarcodeReader');
+    const barcodeCheckUrl = @json(route('checker.products.barcode-check'));
+    const excludeId = @json($product?->product_id);
+
+    function showAlert(message) {
+        if (!alertBox) return;
+        alertBox.textContent = message;
+        alertBox.classList.remove('hidden');
+        reader?.classList.remove('border-slate-700', 'border-agri-400');
+        reader?.classList.add('border-red-500');
+    }
+
+    function clearAlert() {
+        if (!alertBox) return;
+        alertBox.classList.add('hidden');
+        alertBox.textContent = '';
+        reader?.classList.remove('border-red-500');
+        reader?.classList.add('border-slate-700');
+    }
+
+    function setLiveStatus(message, tone) {
+        if (!liveStatus) return;
+        if (!message) {
+            liveStatus.classList.add('hidden');
+            liveStatus.textContent = '';
+            return;
+        }
+        liveStatus.classList.remove('hidden', 'text-red-600', 'text-agri-700', 'text-amber-700');
+        liveStatus.classList.add(
+            tone === 'error' ? 'text-red-600' : tone === 'success' ? 'text-agri-700' : 'text-amber-700'
+        );
+        liveStatus.textContent = message;
+    }
+
+    async function checkBarcodeAvailability(barcode) {
+        const code = String(barcode || '').trim();
+        if (!code) {
+            setLiveStatus('', null);
+            return true;
+        }
+
+        const params = new URLSearchParams({ barcode: code });
+        if (excludeId) params.set('exclude_id', String(excludeId));
+
+        const response = await fetch(barcodeCheckUrl + '?' + params.toString(), {
+            headers: { Accept: 'application/json' },
+        });
+        const data = await response.json().catch(function () { return {}; });
+
+        if (data.available) {
+            setLiveStatus('Barcode available for registration.', 'success');
+            return true;
+        }
+
+        const name = data.product?.name || 'another product';
+        setLiveStatus('Already registered to "' + name + '". Choose a different barcode.', 'error');
+        return false;
+    }
 
     async function stopScanner() {
+        if (noBarcodeTimer) {
+            clearTimeout(noBarcodeTimer);
+            noBarcodeTimer = null;
+        }
         if (!scanner) return;
         try { await scanner.stop(); await scanner.clear(); } catch (e) {}
         scanner = null;
     }
 
+    function watchNoBarcode() {
+        if (noBarcodeTimer) clearTimeout(noBarcodeTimer);
+        noBarcodeTimer = setTimeout(function () {
+            if (!scanner) return;
+            if (Date.now() - lastSeenAt < 2800) {
+                watchNoBarcode();
+                return;
+            }
+            showAlert('No barcode detected. Center a clear barcode inside the frame.');
+            status.textContent = 'Waiting for a readable barcode...';
+            status.className = 'mt-3 text-sm font-semibold text-red-600';
+            watchNoBarcode();
+        }, 3200);
+    }
+
+    function loadScannerLibrary() {
+        if (typeof Html5Qrcode !== 'undefined') return Promise.resolve(true);
+        if (window.__html5QrLoading) return window.__html5QrLoading;
+        window.__html5QrLoading = new Promise(function (resolve, reject) {
+            const script = document.createElement('script');
+            script.src = @json(asset('vendor/html5-qrcode.min.js'));
+            script.async = true;
+            script.onload = function () { resolve(true); };
+            script.onerror = function () { reject(new Error('Scanner library failed to load.')); };
+            document.head.appendChild(script);
+        });
+        return window.__html5QrLoading;
+    }
+
     document.getElementById('openProductScanner')?.addEventListener('click', async function () {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        clearAlert();
+        status.className = 'mt-3 text-sm text-slate-500';
         status.textContent = 'Starting camera...';
-        if (typeof Html5Qrcode === 'undefined') {
+        try {
+            await loadScannerLibrary();
+        } catch (error) {
+            showAlert((error && error.message) || 'Scanner library failed to load.');
             status.textContent = 'Scanner library failed to load.';
+            status.className = 'mt-3 text-sm font-semibold text-red-600';
+            return;
+        }
+        if (typeof Html5Qrcode === 'undefined') {
+            showAlert('Scanner library failed to load.');
+            status.textContent = 'Scanner library failed to load.';
+            status.className = 'mt-3 text-sm font-semibold text-red-600';
             return;
         }
         scanner = new Html5Qrcode('productBarcodeReader');
@@ -312,27 +425,64 @@
             await scanner.start(
                 { facingMode: 'environment' },
                 { fps: 10, qrbox: { width: 250, height: 120 } },
-                function (decoded) {
-                    barcodeInput.value = decoded;
-                    status.textContent = 'Captured: ' + decoded;
-                    stopScanner().then(function () {
+                async function (decoded) {
+                    if (checkingBarcode) return;
+                    checkingBarcode = true;
+                    lastSeenAt = Date.now();
+                    clearAlert();
+                    status.textContent = 'Captured: ' + decoded + '. Checking if already registered...';
+                    try {
+                        const available = await checkBarcodeAvailability(decoded);
+                        if (!available) {
+                            showAlert('This barcode is already registered. You cannot reuse it for a new product.');
+                            status.textContent = 'Duplicate barcode — pick another code.';
+                            status.className = 'mt-3 text-sm font-semibold text-red-600';
+                            checkingBarcode = false;
+                            return;
+                        }
+                        barcodeInput.value = decoded;
+                        status.textContent = 'Barcode ready: ' + decoded;
+                        status.className = 'mt-3 text-sm font-semibold text-agri-700';
+                        await stopScanner();
                         modal.classList.add('hidden');
                         modal.classList.remove('flex');
-                    });
+                    } catch (e) {
+                        showAlert('Could not verify barcode. Try again.');
+                        status.className = 'mt-3 text-sm font-semibold text-red-600';
+                    } finally {
+                        checkingBarcode = false;
+                    }
                 },
                 function () {}
             );
+            lastSeenAt = Date.now();
+            watchNoBarcode();
             status.textContent = 'Point camera at the barcode.';
         } catch (error) {
+            showAlert('Unable to start camera. Check browser permissions.');
             status.textContent = 'Unable to start camera. Check permissions.';
+            status.className = 'mt-3 text-sm font-semibold text-red-600';
         }
     });
 
     document.getElementById('closeProductScanner')?.addEventListener('click', async function () {
         await stopScanner();
+        clearAlert();
         modal.classList.add('hidden');
         modal.classList.remove('flex');
     });
+
+    let typingTimer = null;
+    barcodeInput?.addEventListener('input', function () {
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(function () {
+            checkBarcodeAvailability(barcodeInput.value).catch(function () {});
+        }, 350);
+    });
+
+    if (barcodeInput?.value) {
+        checkBarcodeAvailability(barcodeInput.value).catch(function () {});
+    }
 })();
 </script>
 @endpush

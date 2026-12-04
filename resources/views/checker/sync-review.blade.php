@@ -6,6 +6,11 @@
 
 @section('content')
 <main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <section class="soft-card border border-sky-100 bg-sky-50/60 p-4 text-sm text-sky-950">
+        <p class="font-extrabold text-sky-800">Sync scopes</p>
+        <p class="mt-1">This page reviews <strong>branch transfer / inventory sync</strong> (incoming receipts and discrepancies). Cashier offline POS sales that are temporarily stored on a device appear under Cashier → <strong>Pending Sync</strong> / Sales History until uploaded.</p>
+    </section>
+
     <div class="no-print flex justify-end">
         @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
     </div>

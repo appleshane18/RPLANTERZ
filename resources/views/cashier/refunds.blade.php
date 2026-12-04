@@ -144,6 +144,25 @@
         }
         renderItems(JSON.parse(raw));
     });
+
+    const refundForm = document.getElementById('refundForm');
+    refundForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!refundForm.reportValidity()) return;
+
+        const receipt = select.options[select.selectedIndex]?.text || 'selected sale';
+        const approved = window.CashierDialog
+            ? await window.CashierDialog.confirm({
+                title: 'Submit refund?',
+                message: 'Process this refund against ' + receipt + '?',
+                confirmText: 'Submit Refund',
+                cancelText: 'Cancel',
+                tone: 'rose',
+            })
+            : true;
+
+        if (approved) refundForm.submit();
+    });
 })();
 </script>
 @endpush

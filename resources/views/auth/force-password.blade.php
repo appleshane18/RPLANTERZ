@@ -4,32 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Change Password | RPLANTERZ</title>
-
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            agri: {
-              50: "#edf8ef",
-              100: "#d8efdc",
-              500: "#2e7d32",
-              600: "#23823b",
-              700: "#176b31",
-              800: "#0f522b",
-              900: "#09391f",
-            },
-          },
-          boxShadow: {
-            form: "0 24px 70px rgba(19, 55, 31, 0.18)",
-          },
-        },
-      },
-    };
-  </script>
+  @include('partials.head-assets')
 
   <style>
     body {
@@ -281,9 +256,8 @@
     </section>
   </main>
 
+  @include('partials.foot-assets')
   <script>
-    lucide.createIcons();
-
     const passwordForm = document.getElementById("passwordForm");
     const newPasswordInput = document.getElementById("newPassword");
     const confirmPasswordInput = document.getElementById("confirmPassword");

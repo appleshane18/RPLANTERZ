@@ -4,9 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@yield('title', 'BIR Form') | RPLANTERZ</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    @include('partials.head-assets')
     @include('partials.ui-kit')
     <style>
         body { background: #e7ece7; }
@@ -105,6 +103,6 @@
     </div>
 </div>
 <script src="{{ asset('js/document-export.js') }}"></script>
-<script>lucide.createIcons();</script>
+@include('partials.foot-assets')
 </body>
 </html>

@@ -29,7 +29,6 @@
         display: none !important;
     }
 </style>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 @endpush
 
 @section('content')
@@ -40,7 +39,7 @@
     </span>
     <p class="text-xs font-semibold sm:text-sm">
         <strong>You are offline.</strong>
-        Sales will be saved on this device and synced automatically.
+        Sales and receipts are generated on this device, then synced when you reconnect.
     </p>
 </section>
 
@@ -89,6 +88,22 @@
                 <p class="mt-3 text-center text-[11px] text-slate-400">
                     USB handheld scanners still work if plugged in — keep the search box focused and scan.
                 </p>
+            </div>
+
+            <div id="posBarcodeWarning" class="mt-4 hidden rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-red-800 shadow-sm" role="alert">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-100 text-red-600">
+                        <i data-lucide="shield-alert" class="h-5 w-5"></i>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-extrabold uppercase tracking-wide text-red-700">Unregistered barcode</p>
+                        <p id="posBarcodeWarningText" class="mt-1 text-sm font-semibold leading-5"></p>
+                        <p class="mt-1 text-xs font-medium text-red-600/90">Ask Checker to register this product first. It will not be added to the cart.</p>
+                    </div>
+                    <button type="button" id="posBarcodeWarningClose" class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-red-500 hover:bg-red-100" aria-label="Dismiss warning">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="my-6 flex items-center gap-4">
@@ -251,15 +266,27 @@
             </div>
         </div>
 
-        <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+        <div id="scannerViewport" class="mt-4 overflow-hidden rounded-xl border-2 border-slate-200 bg-slate-900 transition">
             <div id="barcodeReader" class="min-h-[280px]"></div>
+        </div>
+
+        <div id="scannerAlert" class="mt-3 hidden rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-red-800" role="alert">
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-red-100 text-red-600">
+                    <i data-lucide="shield-alert" class="h-4 w-4"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-xs font-extrabold uppercase tracking-wide text-red-700">Warning</p>
+                    <p id="scannerAlertText" class="mt-1 text-sm font-semibold leading-5">Barcode warning</p>
+                </div>
+            </div>
         </div>
 
         <p id="scannerStatus" class="mt-3 text-sm font-semibold text-slate-500">
             Camera is idle. Tap Start to begin scanning.
         </p>
         <p class="mt-2 text-xs text-slate-400">
-            Tip: on phones, choose the rear camera for better barcode focus. HTTPS/localhost is required for camera access.
+            Only registered product barcodes are accepted. Tip: on phones, use the rear camera. HTTPS/localhost is required for camera access.
         </p>
     </div>
 </div>
@@ -276,17 +303,25 @@
         <p id="receiptNumber" class="mt-3 text-xs font-bold text-slate-500"></p>
         <strong id="receiptTotal" class="mt-5 block text-2xl text-agri-700">₱0.00</strong>
         <div class="mt-6 flex flex-col gap-3">
-            <a id="viewReceiptButton" href="#" class="btn btn-outline-agri hidden w-full" target="_blank" rel="noopener">View / Print Receipt</a>
             <button id="printReceiptButton" type="button" class="btn btn-primary hidden w-full">
                 <i data-lucide="printer" class="h-4 w-4"></i>
                 Print Receipt
+            </button>
+            <a id="viewReceiptButton" href="#" class="btn btn-outline-agri hidden w-full" target="_blank" rel="noopener">View Receipt</a>
+            <button id="viewOfflineReceiptButton" type="button" class="btn btn-outline-agri hidden w-full">
+                <i data-lucide="file-text" class="h-4 w-4"></i>
+                View Offline Receipt
             </button>
             <button id="newSaleButton" type="button" class="btn btn-sky w-full">
                 Start New Sale
             </button>
         </div>
+        <p id="printReceiptHint" class="mt-3 hidden text-xs font-semibold text-slate-500">
+            Print dialog opens automatically after a confirmed sale.
+        </p>
     </div>
 </div>
+
 @endsection
 
 @push('scripts')
@@ -312,6 +347,9 @@
     let isResolvingScan = false;
     let usbInputBuffer = '';
     let usbInputStartedAt = 0;
+    let noBarcodeTimer = null;
+    let lastBarcodeSeenAt = 0;
+    let lastOfflineReceipt = null;
 
     const pesoFormatter = new Intl.NumberFormat('en-PH', {
         style: 'currency',
@@ -346,6 +384,8 @@
         receiptTotal: document.getElementById('receiptTotal'),
         viewReceiptButton: document.getElementById('viewReceiptButton'),
         printReceiptButton: document.getElementById('printReceiptButton'),
+        printReceiptHint: document.getElementById('printReceiptHint'),
+        viewOfflineReceiptButton: document.getElementById('viewOfflineReceiptButton'),
         saleStatusHint: document.getElementById('saleStatusHint'),
         openScannerButton: document.getElementById('openScannerButton'),
         closeScannerButton: document.getElementById('closeScannerButton'),
@@ -354,6 +394,12 @@
         startCameraButton: document.getElementById('startCameraButton'),
         stopCameraButton: document.getElementById('stopCameraButton'),
         scannerStatus: document.getElementById('scannerStatus'),
+        scannerAlert: document.getElementById('scannerAlert'),
+        scannerAlertText: document.getElementById('scannerAlertText'),
+        scannerViewport: document.getElementById('scannerViewport'),
+        posBarcodeWarning: document.getElementById('posBarcodeWarning'),
+        posBarcodeWarningText: document.getElementById('posBarcodeWarningText'),
+        posBarcodeWarningClose: document.getElementById('posBarcodeWarningClose'),
         usbScannerStatus: document.getElementById('usbScannerStatus'),
     };
 
@@ -364,6 +410,12 @@
             .replaceAll('>', '&gt;')
             .replaceAll('"', '&quot;')
             .replaceAll("'", '&#39;');
+    }
+
+    function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
     }
 
     function productMap() {
@@ -385,13 +437,13 @@
 
     function renderQuickProducts() {
         const inStock = products.filter(function (product) {
-            return product.stock > 0;
+            return Number(product.stock) > 0;
         }).slice(0, 9);
 
         if (inStock.length === 0) {
             ui.quickProducts.innerHTML = `
                 <div class="sm:col-span-2 lg:col-span-3 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-                    No in-stock products available for this branch.
+                    ${products.length ? 'No in-stock products available for this branch.' : 'Loading products…'}
                 </div>
             `;
             return;
@@ -405,13 +457,13 @@
                     <span class="mt-1 block text-xs text-slate-500">${escapeHtml(product.description || product.unit || '')}</span>
                     <span class="mt-3 block text-sm font-extrabold text-agri-700">${pesoFormatter.format(product.price)}</span>
                     <span class="mt-1 block text-[11px] ${product.lowStock ? 'text-amber-600 font-bold' : 'text-slate-400'}">
-                        Stock: ${product.stock}
+                        Stock: ${Number(product.stock)}
                     </span>
                 </button>
             `;
         }).join('');
 
-        lucide.createIcons();
+        refreshIcons();
     }
 
     function calculateTotal() {
@@ -520,7 +572,7 @@
             ui.cartItems.appendChild(article);
         });
 
-        lucide.createIcons();
+        refreshIcons();
         calculateChange();
     }
 
@@ -546,6 +598,90 @@
                     : 'mt-3 text-sm font-semibold text-slate-500';
     }
 
+    function showScannerAlert(message) {
+        if (!ui.scannerAlert || !ui.scannerAlertText) return;
+        ui.scannerAlertText.textContent = message;
+        ui.scannerAlert.classList.remove('hidden');
+        if (ui.scannerViewport) {
+            ui.scannerViewport.classList.remove('border-slate-200', 'border-agri-400');
+            ui.scannerViewport.classList.add('border-red-500');
+        }
+        refreshIcons();
+    }
+
+    function clearScannerAlert() {
+        if (!ui.scannerAlert) return;
+        ui.scannerAlert.classList.add('hidden');
+        if (ui.scannerViewport) {
+            ui.scannerViewport.classList.remove('border-red-500');
+            ui.scannerViewport.classList.add('border-slate-200');
+        }
+    }
+
+    function showUnregisteredBarcodeWarning(barcode) {
+        const code = String(barcode || '').trim() || 'unknown';
+        const message = 'Barcode seen but not registered: ' + code;
+
+        showScannerAlert(message + '. Only products already in RPLANTERZ can be added to the cart.');
+        setScannerStatus('Not registered — will not add to cart.', 'error');
+        setFeedback(message, 'error');
+
+        if (ui.posBarcodeWarning && ui.posBarcodeWarningText) {
+            ui.posBarcodeWarningText.textContent = message;
+            ui.posBarcodeWarning.classList.remove('hidden');
+        }
+
+        if (ui.productSearch) {
+            ui.productSearch.classList.add('border-red-400', 'ring-2', 'ring-red-100');
+            ui.productSearch.value = code;
+        }
+
+        refreshIcons();
+    }
+
+    function clearUnregisteredBarcodeWarning() {
+        if (ui.posBarcodeWarning) {
+            ui.posBarcodeWarning.classList.add('hidden');
+        }
+        if (ui.posBarcodeWarningText) {
+            ui.posBarcodeWarningText.textContent = '';
+        }
+        if (ui.productSearch) {
+            ui.productSearch.classList.remove('border-red-400', 'ring-2', 'ring-red-100');
+        }
+    }
+
+    function markBarcodeSeen() {
+        lastBarcodeSeenAt = Date.now();
+        if (noBarcodeTimer) {
+            clearTimeout(noBarcodeTimer);
+            noBarcodeTimer = null;
+        }
+        scheduleNoBarcodeWatch();
+    }
+
+    function scheduleNoBarcodeWatch() {
+        if (!isScannerRunning) return;
+        if (noBarcodeTimer) clearTimeout(noBarcodeTimer);
+        noBarcodeTimer = setTimeout(function () {
+            if (!isScannerRunning) return;
+            if (Date.now() - lastBarcodeSeenAt < 2800) {
+                scheduleNoBarcodeWatch();
+                return;
+            }
+            showScannerAlert('No barcode detected. Center a clear product barcode inside the frame.');
+            setScannerStatus('Waiting for a readable barcode...', 'error');
+            scheduleNoBarcodeWatch();
+        }, 3200);
+    }
+
+    function stopNoBarcodeWatch() {
+        if (noBarcodeTimer) {
+            clearTimeout(noBarcodeTimer);
+            noBarcodeTimer = null;
+        }
+    }
+
     function markUsbScannerActive() {
         ui.usbScannerStatus.textContent = 'USB scanner active';
         ui.usbScannerStatus.className =
@@ -566,24 +702,53 @@
         renderQuickProducts();
     }
 
-    async function findProductByQuery(query) {
-        const normalized = String(query || '').trim();
+    async function findProductByBarcodeExact(barcode) {
+        const normalized = String(barcode || '').trim();
         if (!normalized) {
             return null;
         }
 
         const localExact = products.find(function (product) {
-            return String(product.barcode) === normalized
-                || String(product.product_id) === normalized;
+            return String(product.barcode || '') === normalized;
         });
 
         if (localExact) {
             return localExact;
         }
 
+        if (!navigator.onLine) {
+            return null;
+        }
+
+        const response = await fetch(
+            routes.search + '?exact=1&q=' + encodeURIComponent(normalized),
+            { headers: { 'Accept': 'application/json' } }
+        );
+        const data = await response.json().catch(function () { return {}; });
+        const first = (data.products || [])[0] || null;
+
+        if (first && String(first.barcode || '') === normalized) {
+            upsertProduct(first);
+            return first;
+        }
+
+        return null;
+    }
+
+    async function findProductByQuery(query) {
+        const normalized = String(query || '').trim();
+        if (!normalized) {
+            return null;
+        }
+
+        // Prefer exact barcode first for typed / USB input
+        const exactBarcode = await findProductByBarcodeExact(normalized);
+        if (exactBarcode) {
+            return exactBarcode;
+        }
+
         const localFuzzy = products.find(function (product) {
-            return product.name.toLowerCase().includes(normalized.toLowerCase())
-                || String(product.barcode || '').includes(normalized);
+            return product.name.toLowerCase().includes(normalized.toLowerCase());
         });
 
         if (localFuzzy) {
@@ -645,6 +810,10 @@
     async function addProductFromCode(code, source) {
         const normalized = String(code || '').trim();
         if (!normalized) {
+            if (source === 'camera') {
+                showScannerAlert('No barcode detected. Hold a product barcode steadily in the frame.');
+                setScannerStatus('Empty scan — no barcode value.', 'error');
+            }
             return false;
         }
 
@@ -666,27 +835,52 @@
 
         try {
             if (source === 'camera') {
-                setScannerStatus('Barcode detected: ' + normalized + '. Looking up...', 'success');
+                markBarcodeSeen();
+                clearScannerAlert();
+                setScannerStatus('Barcode seen: ' + normalized + ' — checking if registered...', null);
             }
 
-            const product = await findProductByQuery(normalized);
+            // If a barcode is seen: verify it is a registered product barcode first
+            const product = source === 'camera' || source === 'usb'
+                ? await findProductByBarcodeExact(normalized)
+                : await findProductByQuery(normalized);
+
             if (!product) {
-                if (source === 'camera') {
-                    setScannerStatus('No product found for barcode ' + normalized + '.', 'error');
+                if (source === 'camera' || source === 'usb') {
+                    showUnregisteredBarcodeWarning(normalized);
                 } else {
-                    setFeedback('No matching product was found.', 'error');
+                    // Typed search that looks like a barcode but isn't registered
+                    const looksLikeBarcode = /^[0-9A-Za-z\-]{6,}$/.test(normalized);
+                    if (looksLikeBarcode) {
+                        showUnregisteredBarcodeWarning(normalized);
+                    } else {
+                        clearUnregisteredBarcodeWarning();
+                        setFeedback('No matching product was found.', 'error');
+                    }
                 }
                 return false;
             }
 
+            clearUnregisteredBarcodeWarning();
+            clearScannerAlert();
+
+            if (source === 'camera') {
+                setScannerStatus('Registered barcode confirmed: ' + product.name + '. Adding to cart...', 'success');
+            }
+
             const added = addProduct(product.product_id);
             if (added && source === 'camera') {
-                setScannerStatus('Added ' + product.name + '. Keep scanning or close the camera.', 'success');
+                if (ui.scannerViewport) {
+                    ui.scannerViewport.classList.remove('border-red-500', 'border-slate-200');
+                    ui.scannerViewport.classList.add('border-agri-400');
+                }
+                setScannerStatus('Registered ✓ Added ' + product.name + ' (' + normalized + ').', 'success');
             }
 
             return added;
         } catch (error) {
             if (source === 'camera') {
+                showScannerAlert('Lookup failed. Check connection and try scanning again.');
                 setScannerStatus('Lookup failed. Try again.', 'error');
             } else {
                 setFeedback('Search failed. Try again.', 'error');
@@ -705,7 +899,32 @@
         return (backCamera || cameras[0] || {}).id || null;
     }
 
+    function loadScannerLibrary() {
+        if (typeof Html5Qrcode !== 'undefined') {
+            return Promise.resolve(true);
+        }
+        if (window.__html5QrLoading) return window.__html5QrLoading;
+
+        window.__html5QrLoading = new Promise(function (resolve, reject) {
+            const script = document.createElement('script');
+            script.src = @json(asset('vendor/html5-qrcode.min.js'));
+            script.async = true;
+            script.onload = function () { resolve(true); };
+            script.onerror = function () { reject(new Error('Scanner library failed to load.')); };
+            document.head.appendChild(script);
+        });
+
+        return window.__html5QrLoading;
+    }
+
     async function loadCameras() {
+        try {
+            await loadScannerLibrary();
+        } catch (error) {
+            setScannerStatus((error && error.message) || 'Scanner library failed to load.', 'error');
+            return [];
+        }
+
         if (typeof Html5Qrcode === 'undefined') {
             setScannerStatus('Scanner library failed to load.', 'error');
             return [];
@@ -757,12 +976,20 @@
         }
 
         isScannerRunning = false;
+        stopNoBarcodeWatch();
         ui.startCameraButton.disabled = false;
         ui.stopCameraButton.disabled = true;
         setScannerStatus('Camera stopped.', null);
     }
 
     async function startCameraScanner() {
+        try {
+            await loadScannerLibrary();
+        } catch (error) {
+            setScannerStatus((error && error.message) || 'Scanner library failed to load.', 'error');
+            return;
+        }
+
         if (typeof Html5Qrcode === 'undefined') {
             setScannerStatus('Scanner library failed to load.', 'error');
             return;
@@ -822,7 +1049,7 @@
         };
 
         const onScanFailure = function () {
-            // Ignore frame-level "not found" noise.
+            // Frame-level misses are normal; idle timer shows the red warning.
         };
 
         try {
@@ -835,7 +1062,10 @@
 
             isScannerRunning = true;
             ui.stopCameraButton.disabled = false;
-            setScannerStatus('Scanning... point the camera at a barcode.', 'success');
+            clearScannerAlert();
+            lastBarcodeSeenAt = Date.now();
+            scheduleNoBarcodeWatch();
+            setScannerStatus('Scanning registered barcodes only... point at a product barcode.', 'success');
         } catch (firstError) {
             try {
                 // Mobile fallback if device IDs are unstable.
@@ -848,10 +1078,14 @@
 
                 isScannerRunning = true;
                 ui.stopCameraButton.disabled = false;
-                setScannerStatus('Scanning with rear camera...', 'success');
+                clearScannerAlert();
+                lastBarcodeSeenAt = Date.now();
+                scheduleNoBarcodeWatch();
+                setScannerStatus('Scanning with rear camera... registered barcodes only.', 'success');
             } catch (error) {
                 ui.startCameraButton.disabled = false;
                 ui.stopCameraButton.disabled = true;
+                showScannerAlert('Unable to start camera. Allow camera permission and try again.');
                 setScannerStatus(
                     (error && error.message)
                         || (firstError && firstError.message)
@@ -866,7 +1100,8 @@
         ui.scannerModal.classList.remove('hidden');
         ui.scannerModal.classList.add('flex');
         document.body.classList.add('overflow-hidden');
-        lucide.createIcons();
+        clearScannerAlert();
+        refreshIcons();
 
         const cameras = await loadCameras();
         if (cameras.length) {
@@ -876,6 +1111,7 @@
 
     async function closeScannerModal() {
         await stopCameraScanner();
+        clearScannerAlert();
         ui.scannerModal.classList.add('hidden');
         ui.scannerModal.classList.remove('flex');
         document.body.classList.remove('overflow-hidden');
@@ -885,9 +1121,15 @@
     function buildSalePayload() {
         return {
             items: cart.map(function (item) {
+                const qty = Number(item.quantity) || 0;
+                const price = Number(item.price) || 0;
                 return {
                     product_id: item.product_id,
-                    quantity: item.quantity,
+                    quantity: qty,
+                    name: item.name,
+                    barcode: item.barcode || null,
+                    price: price,
+                    line_total: qty * price,
                 };
             }),
             payment_method: selectedPaymentType === 'account' ? 'credit' : 'cash',
@@ -895,6 +1137,7 @@
             customer_name: ui.customerName.value.trim() || null,
             customer_contact: ui.customerContact.value.trim() || null,
             discount_amount: 0,
+            total_amount: calculateTotal(),
         };
     }
 
@@ -922,9 +1165,9 @@
     }
 
     async function syncPendingSales() {
-        if (!navigator.onLine || typeof getPendingSales !== 'function') return;
+        if (!navigator.onLine || typeof getPendingSalesForSync !== 'function') return;
 
-        const pending = await getPendingSales();
+        const pending = await getPendingSalesForSync();
         if (!pending.length) {
             if (window.refreshCashierPendingCount) window.refreshCashierPendingCount();
             return;
@@ -960,7 +1203,171 @@
         }
     }
 
-    async function confirmSale() {
+    function receiptPrintUrl(transactionId) {
+        return routes.saleReceipt + '/' + transactionId + '?print=1';
+    }
+
+    function openReceiptPrint(url) {
+        if (!url || url === '#') return null;
+        const win = window.open(url, '_blank', 'noopener,noreferrer');
+        return win;
+    }
+
+    function buildOfflineReceipt(queued, cartSnapshot) {
+        const items = (queued.items && queued.items.length)
+            ? queued.items
+            : (cartSnapshot || cart || []).map(function (item) {
+                const qty = Number(item.quantity) || 0;
+                const price = Number(item.price) || 0;
+                return {
+                    product_id: item.product_id,
+                    name: item.name,
+                    barcode: item.barcode || null,
+                    quantity: qty,
+                    price: price,
+                    line_total: qty * price,
+                };
+            });
+
+        const payload = {
+            ...queued,
+            items: items,
+            payment_method: queued.payment_method || selectedPaymentType || 'cash',
+            cash_tendered: Number(queued.cash_tendered || 0),
+            customer_name: queued.customer_name || ui.customerName?.value || null,
+            customer_contact: queued.customer_contact || ui.customerContact?.value || null,
+            total_amount: queued.total_amount != null ? queued.total_amount : calculateTotal(),
+        };
+
+        lastOfflineReceipt = window.RplanterzOfflineReceipt
+            ? window.RplanterzOfflineReceipt.normalizeSale(payload, window.RplanterzOfflineReceiptMeta)
+            : payload;
+
+        return lastOfflineReceipt;
+    }
+
+    function openOfflineReceiptWindow(shouldPrint) {
+        if (!lastOfflineReceipt) {
+            if (window.CashierDialog) {
+                window.CashierDialog.alert({
+                    title: 'Receipt unavailable',
+                    message: 'Offline receipt is not ready yet.',
+                    tone: 'amber',
+                });
+            }
+            return null;
+        }
+
+        if (!window.RplanterzOfflineReceipt) {
+            if (window.CashierDialog) {
+                window.CashierDialog.alert({
+                    title: 'Receipt unavailable',
+                    message: 'Offline receipt viewer failed to load. Refresh the page and try again.',
+                    tone: 'rose',
+                });
+            }
+            return null;
+        }
+
+        return shouldPrint
+            ? window.RplanterzOfflineReceipt.print(lastOfflineReceipt)
+            : window.RplanterzOfflineReceipt.view(lastOfflineReceipt);
+    }
+
+    function printOfflineReceipt() {
+        openOfflineReceiptWindow(true);
+    }
+
+    function viewOfflineReceipt() {
+        openOfflineReceiptWindow(false);
+    }
+
+    function showSaleSuccess(options) {
+        ui.successMessage.textContent = options.message;
+        ui.receiptNumber.textContent = options.receiptLabel;
+        ui.receiptTotal.textContent = options.totalLabel;
+
+        ui.viewOfflineReceiptButton?.classList.add('hidden');
+
+        if (options.receiptUrl) {
+            ui.viewReceiptButton.href = options.receiptUrl;
+            ui.viewReceiptButton.classList.remove('hidden');
+            ui.printReceiptButton.classList.remove('hidden');
+            ui.printReceiptButton.dataset.receiptUrl = options.printUrl || (options.receiptUrl + (options.receiptUrl.includes('?') ? '&' : '?') + 'print=1');
+            ui.printReceiptButton.dataset.mode = 'online';
+            if (ui.printReceiptHint) {
+                ui.printReceiptHint.textContent = 'Receipt opened for viewing. Use Print Receipt when ready.';
+                ui.printReceiptHint.classList.remove('hidden');
+            }
+        } else if (options.offline) {
+            ui.viewReceiptButton.classList.add('hidden');
+            ui.viewReceiptButton.removeAttribute('href');
+            ui.viewOfflineReceiptButton?.classList.remove('hidden');
+            ui.printReceiptButton.classList.remove('hidden');
+            ui.printReceiptButton.dataset.mode = 'offline';
+            ui.printReceiptButton.removeAttribute('data-receipt-url');
+            if (ui.printReceiptHint) {
+                ui.printReceiptHint.textContent = 'Offline receipt ready to view and print on this device.';
+                ui.printReceiptHint.classList.remove('hidden');
+            }
+        } else {
+            ui.viewReceiptButton.classList.add('hidden');
+            ui.printReceiptButton.classList.add('hidden');
+            ui.printReceiptHint?.classList.add('hidden');
+        }
+
+        ui.successModal.classList.remove('hidden');
+        ui.successModal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        refreshIcons();
+    }
+
+    function buildSaleConfirmDetails() {
+        const total = calculateTotal();
+        const items = calculateTotalItems();
+        const payment = selectedPaymentType === 'cash' ? 'Cash' : 'Account / Credit';
+        const cash = Number(ui.cashTendered.value) || 0;
+        const change = selectedPaymentType === 'cash' ? Math.max(0, cash - total) : 0;
+        const lines = cart.slice(0, 6).map(function (item) {
+            return '<div class="flex items-start justify-between gap-3 py-1.5 border-b border-slate-200/70 last:border-0">'
+                + '<span class="min-w-0"><strong class="block text-slate-800">' + escapeHtml(item.name) + '</strong>'
+                + '<span class="text-xs text-slate-500">Qty ' + item.quantity + ' × ' + pesoFormatter.format(item.price) + '</span></span>'
+                + '<strong class="whitespace-nowrap text-slate-800">' + pesoFormatter.format(item.price * item.quantity) + '</strong>'
+                + '</div>';
+        }).join('');
+        const more = cart.length > 6
+            ? '<p class="mt-2 text-xs font-semibold text-slate-500">+' + (cart.length - 6) + ' more line(s)</p>'
+            : '';
+
+        return ''
+            + '<div class="space-y-1">' + lines + more + '</div>'
+            + '<div class="mt-3 grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">'
+            + '<div class="flex justify-between"><span class="text-slate-500">Items</span><strong>' + items + '</strong></div>'
+            + '<div class="flex justify-between"><span class="text-slate-500">Payment</span><strong>' + payment + '</strong></div>'
+            + (selectedPaymentType === 'cash'
+                ? '<div class="flex justify-between"><span class="text-slate-500">Cash tendered</span><strong>' + pesoFormatter.format(cash) + '</strong></div>'
+                    + '<div class="flex justify-between"><span class="text-slate-500">Change</span><strong>' + pesoFormatter.format(change) + '</strong></div>'
+                : '<div class="flex justify-between"><span class="text-slate-500">Customer</span><strong>' + escapeHtml(ui.customerName.value.trim() || '—') + '</strong></div>')
+            + '<div class="flex justify-between border-t border-slate-100 pt-2 text-sm"><span class="font-bold text-slate-600">Total</span><strong class="text-agri-700">' + pesoFormatter.format(total) + '</strong></div>'
+            + '</div>'
+            + (!navigator.onLine
+                ? '<p class="mt-3 text-xs font-bold text-amber-700">You are offline — this sale will queue for sync.</p>'
+                : '');
+    }
+
+    async function askSaleConfirmation() {
+        if (!window.CashierDialog) return true;
+        return window.CashierDialog.confirm({
+            title: 'Confirm sale?',
+            message: 'Review the cart below, then confirm to complete this transaction.',
+            details: buildSaleConfirmDetails(),
+            confirmText: 'Confirm Sale',
+            cancelText: 'Back',
+            tone: 'agri',
+        });
+    }
+
+    async function submitConfirmedSale() {
         if (ui.confirmSaleButton.disabled || isSubmitting) return;
 
         isSubmitting = true;
@@ -968,6 +1375,7 @@
         ui.confirmSaleButton.textContent = 'Saving...';
 
         const payload = buildSalePayload();
+        const cartSnapshot = cart.map(function (item) { return { ...item }; });
 
         try {
             if (!navigator.onLine) {
@@ -976,39 +1384,58 @@
                     total_amount: calculateTotal(),
                 });
 
-                ui.successMessage.textContent = 'Sale saved on this device. It will sync when you are online.';
-                ui.receiptNumber.textContent = 'Queued: ' + queued.client_uuid;
-                ui.receiptTotal.textContent = pesoFormatter.format(calculateTotal());
-                ui.viewReceiptButton.classList.add('hidden');
-                ui.viewReceiptButton.removeAttribute('href');
-                ui.printReceiptButton.classList.add('hidden');
-                ui.successModal.classList.remove('hidden');
-                ui.successModal.classList.add('flex');
+                const receipt = buildOfflineReceipt(queued, cartSnapshot);
+
+                showSaleSuccess({
+                    message: 'Offline sale saved. Receipt generated — opening viewer.',
+                    receiptLabel: 'Offline receipt: ' + (receipt.display_receipt || queued.client_uuid),
+                    totalLabel: pesoFormatter.format(Number(receipt.total_amount || 0)),
+                    offline: true,
+                });
+
+                setTimeout(viewOfflineReceipt, 350);
                 if (window.refreshCashierPendingCount) window.refreshCashierPendingCount();
             } else {
                 const data = await submitSaleOnline(payload);
                 if (data.products) setProducts(data.products);
 
-                ui.successMessage.textContent = 'The transaction was saved and inventory was updated.';
-                ui.receiptNumber.textContent = 'Receipt: ' + data.sale.receipt_number;
-                ui.receiptTotal.textContent = pesoFormatter.format(data.sale.total_amount);
-                ui.viewReceiptButton.href = routes.saleReceipt + '/' + data.sale.transaction_id;
-                ui.viewReceiptButton.classList.remove('hidden');
-                ui.printReceiptButton.classList.remove('hidden');
-                ui.printReceiptButton.dataset.receiptUrl = routes.saleReceipt + '/' + data.sale.transaction_id;
-                ui.successModal.classList.remove('hidden');
-                ui.successModal.classList.add('flex');
-            }
+                const receiptUrl = routes.saleReceipt + '/' + data.sale.transaction_id;
+                const printUrl = receiptPrintUrl(data.sale.transaction_id);
 
-            document.body.classList.add('overflow-hidden');
+                showSaleSuccess({
+                    message: 'Sale confirmed. Opening receipt for viewing.',
+                    receiptLabel: 'Receipt: ' + data.sale.receipt_number,
+                    totalLabel: pesoFormatter.format(data.sale.total_amount),
+                    receiptUrl: receiptUrl,
+                    printUrl: printUrl,
+                });
+
+                setTimeout(function () {
+                    openReceiptPrint(receiptUrl);
+                }, 350);
+            }
         } catch (error) {
-            window.alert(error.message || 'Sale failed.');
+            if (window.CashierDialog) {
+                await window.CashierDialog.alert({
+                    title: 'Sale failed',
+                    message: error.message || 'Sale failed.',
+                    tone: 'rose',
+                    confirmText: 'OK',
+                });
+            }
         } finally {
             isSubmitting = false;
             ui.confirmSaleButton.innerHTML = 'Confirm Sale <i data-lucide="arrow-right" class="h-5 w-5"></i>';
-            lucide.createIcons();
+            refreshIcons();
             updateConfirmButton();
         }
+    }
+
+    async function confirmSale() {
+        if (ui.confirmSaleButton.disabled || isSubmitting) return;
+        const approved = await askSaleConfirmation();
+        if (!approved) return;
+        await submitConfirmedSale();
     }
 
     function resetSale() {
@@ -1020,17 +1447,30 @@
         ui.successModal.classList.remove('flex');
         ui.viewReceiptButton.classList.add('hidden');
         ui.viewReceiptButton.removeAttribute('href');
+        ui.viewOfflineReceiptButton?.classList.add('hidden');
         ui.printReceiptButton.classList.add('hidden');
         ui.printReceiptButton.removeAttribute('data-receipt-url');
+        ui.printReceiptButton.removeAttribute('data-mode');
+        ui.printReceiptHint?.classList.add('hidden');
         document.body.classList.remove('overflow-hidden');
         renderCart();
         ui.productSearch.focus();
     }
 
     ui.printReceiptButton?.addEventListener('click', function () {
-        const url = ui.printReceiptButton.dataset.receiptUrl || ui.viewReceiptButton.getAttribute('href');
-        if (!url || url === '#') return;
-        window.open(url, '_blank', 'noopener');
+        if (ui.printReceiptButton.dataset.mode === 'offline') {
+            printOfflineReceipt();
+            return;
+        }
+        const url = ui.printReceiptButton.dataset.receiptUrl
+            || (ui.viewReceiptButton.getAttribute('href')
+                ? ui.viewReceiptButton.getAttribute('href') + '?print=1'
+                : null);
+        openReceiptPrint(url);
+    });
+
+    ui.viewOfflineReceiptButton?.addEventListener('click', function () {
+        viewOfflineReceipt();
     });
 
     function setOnlineUi(isOnline) {
@@ -1101,15 +1541,16 @@
         }
 
         const elapsed = Date.now() - usbInputStartedAt;
-        if (
+        const looksLikeUsbScan =
             usbInputBuffer.length >= 6
             && elapsed > 0
-            && elapsed < 120
-        ) {
+            && elapsed < 120;
+
+        if (looksLikeUsbScan) {
             markUsbScannerActive();
         }
 
-        const added = await addProductFromCode(query, 'search');
+        const added = await addProductFromCode(query, looksLikeUsbScan ? 'usb' : 'search');
         if (added) {
             ui.productSearch.value = '';
         }
@@ -1137,6 +1578,7 @@
     ui.closeScannerButton.addEventListener('click', closeScannerModal);
     ui.startCameraButton.addEventListener('click', startCameraScanner);
     ui.stopCameraButton.addEventListener('click', stopCameraScanner);
+    ui.posBarcodeWarningClose?.addEventListener('click', clearUnregisteredBarcodeWarning);
 
     ui.scannerModal.addEventListener('click', function (event) {
         if (event.target === ui.scannerModal) {
@@ -1157,12 +1599,20 @@
         }
     });
 
-    ui.clearCartButton.addEventListener('click', function () {
+    ui.clearCartButton.addEventListener('click', async function () {
         if (!cart.length) return;
-        if (window.confirm('Remove all products from the cart?')) {
-            cart = [];
-            renderCart();
-        }
+        const approved = window.CashierDialog
+            ? await window.CashierDialog.confirm({
+                title: 'Clear cart?',
+                message: 'Remove all products from the current sale?',
+                confirmText: 'Clear Cart',
+                cancelText: 'Keep Items',
+                tone: 'rose',
+            })
+            : true;
+        if (!approved) return;
+        cart = [];
+        renderCart();
     });
 
     ui.cashTendered.addEventListener('input', calculateChange);
@@ -1198,15 +1648,56 @@
     window.addEventListener('online', function () { setOnlineUi(true); });
     window.addEventListener('offline', function () { setOnlineUi(false); });
 
+    async function loadCatalog() {
+        ui.productCatalogCount.textContent = products.length ? (products.length + ' products') : 'Loading…';
+        if (!products.length) {
+            renderQuickProducts();
+        }
+
+        const offlineApi = window.RplanterzOffline || {};
+        const readOffline = typeof getOfflineProducts === 'function'
+            ? getOfflineProducts
+            : offlineApi.getOfflineProducts;
+
+        if (typeof readOffline === 'function' && !products.length) {
+            try {
+                const offlineProducts = await readOffline();
+                if (offlineProducts.length) setProducts(offlineProducts);
+            } catch (e) {}
+        }
+
+        if (!navigator.onLine) {
+            if (!products.length) {
+                ui.productCatalogCount.textContent = '0 products';
+                renderQuickProducts();
+            }
+            return;
+        }
+
+        try {
+            const response = await fetch(routes.products, {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin',
+            });
+            const data = await response.json().catch(function () { return {}; });
+            if (response.ok && Array.isArray(data.products)) {
+                setProducts(data.products);
+            } else if (!products.length) {
+                ui.productCatalogCount.textContent = '0 products';
+                renderQuickProducts();
+            }
+        } catch (e) {
+            if (!products.length) {
+                ui.productCatalogCount.textContent = '0 products';
+                renderQuickProducts();
+            }
+        }
+    }
+
     setProducts(products);
     renderCart();
     setOnlineUi(navigator.onLine);
-
-    if (!products.length && typeof getOfflineProducts === 'function') {
-        getOfflineProducts().then(function (offlineProducts) {
-            if (offlineProducts.length) setProducts(offlineProducts);
-        }).catch(function () {});
-    }
+    loadCatalog();
 })();
 </script>
 @endpush

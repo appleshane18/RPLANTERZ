@@ -10,11 +10,11 @@
         <p class="section-kicker">New Expense</p>
         <h2 class="mt-1 text-lg font-extrabold text-slate-900">Encode expense</h2>
 
-        <form method="POST" action="{{ route('cashier.expenses.store') }}" class="mt-5 space-y-4">
+        <form method="POST" action="{{ route('cashier.expenses.store') }}" class="mt-5 space-y-4" id="expenseForm">
             @csrf
             <label class="block">
                 <span class="mb-2 block text-sm font-bold text-slate-700">Category</span>
-                <select name="category" required class="field">
+                <select name="category" id="expenseCategory" required class="field">
                     <option value="Utilities">Utilities</option>
                     <option value="Supplies">Supplies</option>
                     <option value="Transportation">Transportation</option>
@@ -25,7 +25,7 @@
 
             <label class="block">
                 <span class="mb-2 block text-sm font-bold text-slate-700">Amount</span>
-                <input type="number" name="amount" min="0.01" step="0.01" required class="field" />
+                <input type="number" name="amount" id="expenseAmount" min="0.01" step="0.01" required class="field" />
             </label>
 
             <label class="block">
@@ -91,3 +91,35 @@
     </section>
 </main>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const form = document.getElementById('expenseForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+
+        const category = document.getElementById('expenseCategory')?.value || 'Expense';
+        const amount = Number(document.getElementById('expenseAmount')?.value || 0);
+        const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 });
+
+        const approved = window.CashierDialog
+            ? await window.CashierDialog.confirm({
+                title: 'Save expense?',
+                message: 'Record this branch expense now?',
+                details: '<div class="flex justify-between gap-3"><span>Category</span><strong>' + category + '</strong></div>'
+                    + '<div class="mt-2 flex justify-between gap-3"><span>Amount</span><strong class="text-rose-700">' + peso.format(amount) + '</strong></div>',
+                confirmText: 'Save Expense',
+                cancelText: 'Cancel',
+                tone: 'agri',
+            })
+            : true;
+
+        if (approved) form.submit();
+    });
+})();
+</script>
+@endpush

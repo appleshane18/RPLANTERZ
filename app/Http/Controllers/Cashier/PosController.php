@@ -22,16 +22,19 @@ class PosController extends Controller
         $user = $request->user();
         $user->loadMissing('branch');
 
-        $products = $this->productsForBranch((int) $user->branch_id);
-        $unreadNotifications = Notification::query()
-            ->where('user_id', $user->user_id)
-            ->where('is_read', false)
-            ->count();
+        $unreadNotifications = (int) cache()->remember(
+            'unread_notifications_'.$user->user_id,
+            20,
+            fn () => Notification::query()
+                ->where('user_id', $user->user_id)
+                ->where('is_read', false)
+                ->count()
+        );
 
         return view('cashier.pos', [
             'currentUser' => $user,
             'branch' => $user->branch,
-            'products' => $products,
+            'products' => $this->productsForBranch((int) $user->branch_id),
             'unreadNotifications' => $unreadNotifications,
             'active' => 'pos',
         ]);
@@ -52,26 +55,59 @@ class PosController extends Controller
     {
         $data = $request->validate([
             'q' => ['required', 'string', 'max:120'],
+            'exact' => ['nullable', 'boolean'],
         ]);
 
         $query = trim($data['q']);
+        $exact = $request->boolean('exact');
         $branchId = (int) $request->user()->branch_id;
 
-        $products = Product::query()
-            ->where(function ($builder) use ($query) {
-                $builder->where('barcode', $query)
-                    ->orWhere('name', 'like', '%'.$query.'%')
-                    ->orWhere('barcode', 'like', '%'.$query.'%');
-            })
-            ->orderByRaw('CASE WHEN barcode = ? THEN 0 ELSE 1 END', [$query])
+        $productsQuery = Product::query();
+
+        if ($exact) {
+            // Camera / barcode scanner: registered barcode only
+            $productsQuery->where('barcode', $query);
+        } else {
+            $productsQuery
+                ->where(function ($builder) use ($query) {
+                    $builder->where('barcode', $query)
+                        ->orWhere('name', 'like', '%'.$query.'%')
+                        ->orWhere('barcode', 'like', '%'.$query.'%');
+                })
+                ->orderByRaw('CASE WHEN barcode = ? THEN 0 ELSE 1 END', [$query]);
+        }
+
+        $found = $productsQuery
             ->orderBy('name')
-            ->limit(20)
-            ->get()
-            ->map(fn (Product $product) => $this->mapProduct($product, $branchId))
+            ->limit($exact ? 1 : 20)
+            ->get([
+                'product_id',
+                'barcode',
+                'name',
+                'category',
+                'description',
+                'unit_of_measure',
+                'selling_price',
+            ]);
+
+        $stockByProduct = Inventory::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('product_id', $found->pluck('product_id'))
+            ->get(['product_id', 'quantity', 'reorder_level'])
+            ->keyBy('product_id');
+
+        $products = $found
+            ->map(fn (Product $product) => $this->mapProduct(
+                $product,
+                $branchId,
+                $stockByProduct->get($product->product_id)
+            ))
             ->values();
 
         return response()->json([
             'products' => $products,
+            'exact' => $exact,
+            'matched' => $products->isNotEmpty(),
         ]);
     }
 
@@ -160,10 +196,42 @@ class PosController extends Controller
             return [];
         }
 
+        $stockByProduct = Inventory::query()
+            ->where('branch_id', $branchId)
+            ->get(['product_id', 'quantity', 'reorder_level'])
+            ->keyBy('product_id');
+
         return Product::query()
             ->orderBy('name')
-            ->get()
-            ->map(fn (Product $product) => $this->mapProduct($product, $branchId))
+            ->get([
+                'product_id',
+                'barcode',
+                'name',
+                'category',
+                'description',
+                'unit_of_measure',
+                'selling_price',
+            ])
+            ->map(function (Product $product) use ($stockByProduct) {
+                $inventory = $stockByProduct->get($product->product_id);
+                $stock = (int) ($inventory?->quantity ?? 0);
+                $reorderLevel = (int) ($inventory?->reorder_level ?? 0);
+
+                return [
+                    'id' => (int) $product->product_id,
+                    'product_id' => (int) $product->product_id,
+                    'barcode' => $product->barcode,
+                    'name' => $product->name,
+                    'category' => $product->category,
+                    'description' => $product->description ?: ($product->unit_of_measure ?: ''),
+                    'unit' => $product->unit_of_measure,
+                    'price' => (float) $product->selling_price,
+                    'stock' => $stock,
+                    'reorder_level' => $reorderLevel,
+                    'lowStock' => $stock > 0 && $reorderLevel > 0 && $stock <= $reorderLevel,
+                    'outOfStock' => $stock <= 0,
+                ];
+            })
             ->values()
             ->all();
     }
@@ -171,9 +239,9 @@ class PosController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function mapProduct(Product $product, int $branchId): array
+    private function mapProduct(Product $product, int $branchId, ?Inventory $inventory = null): array
     {
-        $inventory = Inventory::query()
+        $inventory ??= Inventory::query()
             ->where('product_id', $product->product_id)
             ->where('branch_id', $branchId)
             ->first();

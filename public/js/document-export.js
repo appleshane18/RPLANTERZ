@@ -75,17 +75,42 @@
         downloadBlob(blob, `${title}.doc`);
     }
 
+    function loadHtml2Pdf() {
+        if (window.html2pdf) return Promise.resolve(window.html2pdf);
+        if (window.__html2pdfLoading) return window.__html2pdfLoading;
+
+        window.__html2pdfLoading = new Promise(function (resolve, reject) {
+            const script = document.createElement('script');
+            script.src = '/vendor/html2pdf.bundle.min.js';
+            script.async = true;
+            script.onload = function () {
+                resolve(window.html2pdf);
+            };
+            script.onerror = function () {
+                reject(new Error('Failed to load PDF exporter.'));
+            };
+            document.head.appendChild(script);
+        });
+
+        return window.__html2pdfLoading;
+    }
+
     async function exportPdf(target) {
         const { node, title } = cloneDocument(target);
-        if (window.html2pdf) {
-            await window.html2pdf().set({
-                margin: 10,
-                filename: `${title}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            }).from(node).save();
-            return;
+        try {
+            const html2pdf = await loadHtml2Pdf();
+            if (html2pdf) {
+                await html2pdf().set({
+                    margin: 10,
+                    filename: `${title}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                }).from(node).save();
+                return;
+            }
+        } catch (error) {
+            console.warn(error);
         }
         printDocument(target);
     }

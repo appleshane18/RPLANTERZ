@@ -6,20 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <title>RPLANTERZ Login</title>
-
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    boxShadow: {
-                        card: "0 24px 70px rgba(31, 55, 40, 0.14)",
-                    },
-                },
-            },
-        };
-    </script>
+    @include('partials.head-assets')
 
     <style>
         :root {
