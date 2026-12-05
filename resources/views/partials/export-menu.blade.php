@@ -14,7 +14,7 @@
             <button type="button" data-export-action="print"><i data-lucide="printer" class="h-4 w-4 text-slate-700"></i> Print</button>
             <button type="button" data-export-action="pdf"><i data-lucide="file-text" class="h-4 w-4 text-rose-600"></i> PDF</button>
             <button type="button" data-export-action="excel"><i data-lucide="sheet" class="h-4 w-4 text-emerald-600"></i> Excel</button>
-            <button type="button" data-export-action="doc"><i data-lucide="file-type" class="h-4 w-4 text-sky-700"></i> DOC</button>
+            <button type="button" data-export-action="doc"><i data-lucide="file-type" class="h-4 w-4 text-sky-700"></i> Word</button>
         </div>
     </div>
     @if ($showPrintButton)

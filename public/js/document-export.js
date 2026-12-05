@@ -50,6 +50,19 @@
 
     function exportExcel(target) {
         const { clone, title } = cloneDocument(target);
+        const tables = clone.querySelectorAll('table');
+        if (tables.length) {
+            const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
+                <style>
+                    table{border-collapse:collapse;width:100%}
+                    th,td{border:1px solid #333;padding:8px;text-align:left;vertical-align:top}
+                    th{background:#f1f5f9;font-weight:800}
+                </style>
+                </head><body><h2>${title.replace(/_/g, ' ')}</h2>${[...tables].map((t) => t.outerHTML).join('<br/>')}</body></html>`;
+            const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            downloadBlob(blob, `${title}.xls`);
+            return;
+        }
         const csv = tableToCsv(clone);
         const blob = new Blob(['\ufeff' + csv], { type: 'application/vnd.ms-excel;charset=utf-8;' });
         downloadBlob(blob, `${title}.xls`);

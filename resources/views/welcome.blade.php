@@ -9,41 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        field: {
-                            50: '#f3f8f3',
-                            100: '#e3efe4',
-                            200: '#c5dcc8',
-                            400: '#4f9a58',
-                            500: '#2f7d3a',
-                            600: '#246b32',
-                            700: '#1b5428',
-                            800: '#143f20',
-                            900: '#0d2c16',
-                            950: '#071810',
-                        },
-                        soil: {
-                            400: '#c4a574',
-                            500: '#a8844f',
-                        },
-                    },
-                    fontFamily: {
-                        display: ['"Bricolage Grotesque"', 'Georgia', 'serif'],
-                        sans: ['Figtree', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-                    },
-                    maxWidth: {
-                        shell: '72rem',
-                    },
-                },
-            },
-        };
-    </script>
+    @vite(['resources/css/app.css'])
 
     <style>
         :root {

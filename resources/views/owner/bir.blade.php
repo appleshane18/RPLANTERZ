@@ -112,11 +112,11 @@
             @if ($report === 'percentage-tax')
                 <div class="grid gap-4 sm:grid-cols-3">
                     <article class="soft-card kpi-card p-5 text-amber-700">
-                        <p class="section-kicker">Gross sales base</p>
+                        <p class="section-kicker">Taxable receipts</p>
                         <p class="mt-2 text-2xl font-extrabold text-slate-900">₱{{ number_format($percentageTaxBase, 2) }}</p>
                     </article>
                     <article class="soft-card kpi-card p-5 text-slate-700">
-                        <p class="section-kicker">Rate</p>
+                        <p class="section-kicker">Rate · Q{{ $quarter }} {{ $taxYear }}</p>
                         <p class="mt-2 text-2xl font-extrabold text-slate-900">{{ number_format($percentageRate * 100, 0) }}%</p>
                     </article>
                     <article class="soft-card kpi-card p-5 text-amber-700">
@@ -134,15 +134,17 @@
                                 <tr><th class="px-5 py-4">Particulars</th><th class="px-3 py-4 text-right">Amount</th></tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                <tr><td class="px-5 py-4">Gross sales / receipts</td><td class="px-3 py-4 text-right font-bold">₱{{ number_format($percentageTaxBase, 2) }}</td></tr>
-                                <tr><td class="px-5 py-4">Percentage tax (3%)</td><td class="px-3 py-4 text-right font-extrabold text-agri-700">₱{{ number_format($percentageTax, 2) }}</td></tr>
+                                <tr><td class="px-5 py-4">Gross sales / receipts</td><td class="px-3 py-4 text-right font-bold">₱{{ number_format($grossSales, 2) }}</td></tr>
+                                <tr><td class="px-5 py-4">Less: Approved returns</td><td class="px-3 py-4 text-right">(₱{{ number_format($salesReturns, 2) }})</td></tr>
+                                <tr><td class="px-5 py-4">Taxable base</td><td class="px-3 py-4 text-right font-bold">₱{{ number_format($percentageTaxBase, 2) }}</td></tr>
+                                <tr><td class="px-5 py-4">Percentage tax due</td><td class="px-3 py-4 text-right font-extrabold text-agri-700">₱{{ number_format($percentageTax, 2) }}</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </section>
             @elseif ($report === 'income-tax')
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <article class="soft-card kpi-card p-5 text-sky-700"><p class="section-kicker">Gross sales</p><p class="mt-2 text-xl font-extrabold text-slate-900">₱{{ number_format($grossSales, 2) }}</p></article>
+                    <article class="soft-card kpi-card p-5 text-sky-700"><p class="section-kicker">Net receipts</p><p class="mt-2 text-xl font-extrabold text-slate-900">₱{{ number_format($netReceipts, 2) }}</p></article>
                     <article class="soft-card kpi-card p-5 text-rose-700"><p class="section-kicker">COGS (FIFO)</p><p class="mt-2 text-xl font-extrabold text-slate-900">₱{{ number_format($cogs, 2) }}</p></article>
                     <article class="soft-card kpi-card p-5 text-amber-700"><p class="section-kicker">Expenses</p><p class="mt-2 text-xl font-extrabold text-slate-900">₱{{ number_format($expenses, 2) }}</p></article>
                     <article class="soft-card kpi-card p-5 text-agri-700"><p class="section-kicker">Taxable income</p><p class="mt-2 text-xl font-extrabold text-slate-900">₱{{ number_format($taxableIncome, 2) }}</p></article>
@@ -158,6 +160,8 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr><td class="px-5 py-4">Gross sales</td><td class="px-3 py-4 text-right font-bold">₱{{ number_format($grossSales, 2) }}</td></tr>
+                                <tr><td class="px-5 py-4">Less: Returns</td><td class="px-3 py-4 text-right">(₱{{ number_format($salesReturns, 2) }})</td></tr>
+                                <tr><td class="px-5 py-4">Net receipts</td><td class="px-3 py-4 text-right font-bold">₱{{ number_format($netReceipts, 2) }}</td></tr>
                                 <tr><td class="px-5 py-4">Less: COGS</td><td class="px-3 py-4 text-right">(₱{{ number_format($cogs, 2) }})</td></tr>
                                 <tr><td class="px-5 py-4">Gross income</td><td class="px-3 py-4 text-right font-bold">₱{{ number_format($grossIncome, 2) }}</td></tr>
                                 <tr><td class="px-5 py-4">Less: Expenses</td><td class="px-3 py-4 text-right">(₱{{ number_format($expenses, 2) }})</td></tr>

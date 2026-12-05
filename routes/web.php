@@ -98,6 +98,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/ledger', [LedgerController::class, 'index'])->name('ledger.index');
             Route::get('/trial-balance', [TrialBalanceController::class, 'index'])->name('trial-balance.index');
             Route::get('/financial-statements', [FinancialStatementController::class, 'index'])->name('financial-statements.index');
+            Route::get('/financial-statements/{type}', [FinancialStatementController::class, 'show'])
+                ->where('type', 'income-statement|balance-sheet|statement-of-equity|cash-flow')
+                ->name('financial-statements.show');
 
             Route::get('/fixed-assets', [FixedAssetController::class, 'index'])->name('fixed-assets.index');
             Route::post('/fixed-assets', [FixedAssetController::class, 'store'])->name('fixed-assets.store');

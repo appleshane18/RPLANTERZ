@@ -52,6 +52,7 @@
     </style>
 </head>
 <body class="font-sans text-slate-900">
+@php $company = $company ?? config('company'); @endphp
 <div class="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8">
     <div class="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('owner.bir.index', request()->only(['from','to','branch_id'])) }}" class="btn btn-ghost btn-sm">
@@ -63,22 +64,29 @@
     <div id="exportableDocument" class="bir-form" data-export-name="@yield('export_name', 'BIR-Form')">
         <div class="mb-4 border-b-2 border-black pb-3 text-center">
             <p class="text-[11px] font-extrabold uppercase tracking-[0.22em]">Republic of the Philippines</p>
-            <p class="mt-1 text-sm font-extrabold uppercase tracking-wide">Bureau of Internal Revenue</p>
+            <p class="mt-1 text-sm font-extrabold uppercase tracking-wide">Department of Finance</p>
+            <p class="mt-0.5 text-sm font-extrabold uppercase tracking-wide">Bureau of Internal Revenue</p>
             <h1 class="mt-3 text-xl font-extrabold uppercase sm:text-2xl">@yield('form_title')</h1>
             <p class="mt-1 text-sm font-semibold text-slate-600">@yield('form_subtitle')</p>
         </div>
 
         <div class="mb-4 grid gap-3 sm:grid-cols-2">
             <div class="bir-box p-3">
-                <p class="bir-label">Taxpayer / Business</p>
-                <p class="bir-value mt-1">RBS Planterz Agri-Supply</p>
-                <p class="mt-1 text-sm text-slate-600">Non-VAT registered · Kabacan / M'lang, Cotabato</p>
+                <p class="bir-label">Taxpayer information</p>
+                <p class="bir-value mt-1">{{ $company['registered_name'] }}</p>
+                <p class="mt-1 text-sm text-slate-700">Trade name: {{ $company['trade_name'] }}</p>
+                <p class="mt-1 text-sm text-slate-700">TIN: <strong>{{ $company['tin'] }}</strong> · RDO: <strong>{{ $company['rdo_code'] }}</strong></p>
+                <p class="mt-1 text-sm text-slate-600">{{ $company['address'] }}{{ !empty($company['zip']) ? ', '.$company['zip'] : '' }}</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $company['registration_type'] }} · {{ $company['line_of_business'] }}</p>
             </div>
             <div class="bir-box p-3">
-                <p class="bir-label">Reporting Period</p>
+                <p class="bir-label">Reporting period</p>
                 <p class="bir-value mt-1">{{ \Illuminate\Support\Carbon::parse($from)->format('M d, Y') }} — {{ \Illuminate\Support\Carbon::parse($to)->format('M d, Y') }}</p>
+                @isset($quarter)
+                    <p class="mt-1 text-sm text-slate-700">Quarter {{ $quarter }} · TY {{ $taxYear ?? \Illuminate\Support\Carbon::parse($from)->year }}</p>
+                @endisset
                 <p class="mt-1 text-sm text-slate-600">
-                    Scope: {{ $branch?->branch_name ?? 'All Branches' }}
+                    Branch scope: {{ $branch?->branch_name ?? 'All Branches' }}
                 </p>
             </div>
         </div>
@@ -86,8 +94,9 @@
         @yield('content')
 
         <div class="bir-disclaimer mt-5">
-            REFERENCE DOCUMENT ONLY — This is a system-generated BIR compliance reference report for the owner’s use in preparing official BIR forms.
-            It is not an officially accredited BIR form and does not constitute electronic filing or submission.
+            REFERENCE DOCUMENT ONLY — System-generated BIR compliance worksheet for preparing official BIR forms.
+            This is not an accredited BIR form and does not constitute electronic filing or submission.
+            Verify figures against books of accounts and current BIR regulations before filing.
         </div>
 
         <div class="mt-5 grid gap-6 sm:grid-cols-2">
@@ -96,8 +105,8 @@
                 <p class="mt-6 border-t border-slate-400 pt-2 text-sm font-semibold">RPLANTERZ · {{ now()->format('M d, Y h:i A') }}</p>
             </div>
             <div>
-                <p class="bir-label">Owner / Bookkeeper acknowledgment</p>
-                <p class="mt-6 border-t border-slate-400 pt-2 text-sm text-slate-500">Signature over printed name</p>
+                <p class="bir-label">Taxpayer / authorized representative</p>
+                <p class="mt-6 border-t border-slate-400 pt-2 text-sm text-slate-500">{{ $company['owner_name'] }} · Signature over printed name</p>
             </div>
         </div>
     </div>

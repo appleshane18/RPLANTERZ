@@ -1,7 +1,7 @@
 @extends('layouts.owner')
-@section('title', 'Ledger')
+@section('title', 'General Ledger')
 @section('heading', 'General Ledger')
-@section('subheading', 'Running balance for a selected account.')
+@section('subheading', 'Account activity with balance forward and running balance.')
 @section('content')
 <main class="page-shell mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
     <form class="soft-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -17,35 +17,53 @@
     <div class="no-print flex justify-end">
         @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
     </div>
-    <div id="exportableDocument" class="space-y-5" data-export-name="Owner-Ledger">
-    @if ($account)
-        <article class="soft-card flex items-center gap-4 p-5">
-            <span class="icon-tile tile-violet"><i data-lucide="scale" class="h-5 w-5"></i></span>
-            <div>
-            <p class="section-kicker">Ending balance</p>
-            <p class="text-xl font-extrabold text-slate-900">₱{{ number_format($endingBalance, 2) }}</p>
+    <div id="exportableDocument" class="soft-card overflow-hidden p-5 sm:p-6" data-export-name="General-Ledger-{{ $account?->account_code ?? 'Account' }}">
+        @include('partials.books-of-accounts-header', [
+            'bookTitle' => 'General Ledger',
+            'periodLabel' => ($account?->account_code.' — '.$account?->account_name)
+                .(($filters['from'] ?? null) || ($filters['to'] ?? null)
+                    ? ' · '.trim(($filters['from'] ?? '…').' to '.($filters['to'] ?? '…'))
+                    : ''),
+        ])
+
+        @if ($account)
+            <div class="mb-4 grid gap-3 sm:grid-cols-3">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">Account No.</p>
+                    <p class="mt-1 font-mono font-bold text-slate-900">{{ $account->account_code }}</p>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">Normal balance</p>
+                    <p class="mt-1 font-bold text-slate-900">{{ $account->normal_balance }}</p>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">Ending balance</p>
+                    <p class="mt-1 text-lg font-extrabold text-agri-700">₱{{ number_format($endingBalance, 2) }}</p>
+                </div>
             </div>
-        </article>
-    @endif
-    <section class="soft-card overflow-hidden">
-        <div class="border-b border-slate-100 px-5 py-4">
-            <p class="section-kicker">Ledger</p>
-            <h3 class="font-extrabold text-slate-900">Account activity</h3>
-        </div>
-        <div class="overflow-x-auto">
+        @endif
+
+        <div class="table-scroll-hint overflow-x-auto">
             <table class="min-w-full text-left text-sm">
                 <thead class="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
-                    <tr><th class="px-5 py-4">Date</th><th class="px-3 py-4">JE</th><th class="px-3 py-4">Description</th><th class="px-3 py-4 text-right">Debit</th><th class="px-3 py-4 text-right">Credit</th><th class="px-3 py-4 text-right">Balance</th></tr>
+                    <tr>
+                        <th class="px-4 py-3">Date</th>
+                        <th class="px-3 py-3">Reference</th>
+                        <th class="px-3 py-3">Particulars</th>
+                        <th class="px-3 py-3 text-right">Debit (₱)</th>
+                        <th class="px-3 py-3 text-right">Credit (₱)</th>
+                        <th class="px-3 py-3 text-right">Balance (₱)</th>
+                    </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($ledgerRows as $row)
-                        <tr class="transition hover:bg-slate-50/80">
-                            <td class="px-5 py-4">{{ optional($row['date'])->format('M d, Y') }}</td>
-                            <td class="px-3 py-4"><span class="chip chip-slate">{{ $row['entry_number'] }}</span></td>
-                            <td class="px-3 py-4 text-slate-700">{{ $row['description'] }}</td>
-                            <td class="px-3 py-4 text-right text-teal-700">{{ $row['debit'] ? '₱'.number_format($row['debit'], 2) : '—' }}</td>
-                            <td class="px-3 py-4 text-right text-violet-700">{{ $row['credit'] ? '₱'.number_format($row['credit'], 2) : '—' }}</td>
-                            <td class="px-3 py-4 text-right font-bold text-slate-900">₱{{ number_format($row['balance'], 2) }}</td>
+                        <tr class="{{ !empty($row['is_opening']) ? 'bg-amber-50/50 font-semibold' : 'hover:bg-slate-50/80' }}">
+                            <td class="px-4 py-3">{{ optional($row['date'])->format('M d, Y') }}</td>
+                            <td class="px-3 py-3 font-mono text-xs">{{ $row['entry_number'] }}</td>
+                            <td class="px-3 py-3 text-slate-700">{{ $row['description'] }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums text-teal-700">{{ $row['debit'] ? number_format($row['debit'], 2) : '—' }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums text-violet-700">{{ $row['credit'] ? number_format($row['credit'], 2) : '—' }}</td>
+                            <td class="px-3 py-3 text-right font-bold tabular-nums text-slate-900">{{ number_format($row['balance'], 2) }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="px-5 py-12 text-center text-slate-500">No ledger activity.</td></tr>
@@ -53,7 +71,6 @@
                 </tbody>
             </table>
         </div>
-    </section>
     </div>
 </main>
 @endsection

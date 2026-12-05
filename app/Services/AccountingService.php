@@ -92,7 +92,7 @@ class AccountingService
             return null;
         }
 
-        $refund->loadMissing('details');
+        $refund->loadMissing(['details.product']);
         $amount = round((float) $refund->total_refund_amount, 2);
         if ($amount <= 0) {
             return null;
@@ -103,13 +103,21 @@ class AccountingService
             ['1010', 0, $amount],
         ];
 
-        if (strtolower((string) $refund->return_condition) === 'resalable') {
-            // Approximate inventory restoration at selling refund amount when FIFO cost unavailable.
-            $lines[] = ['1030', $amount, 0];
-            $lines[] = ['5010', 0, $amount];
-        } else {
-            $lines[] = ['5020', $amount, 0];
-            $lines[] = ['1030', 0, $amount];
+        // Restore / write off inventory at product cost (not refund selling price).
+        $inventoryCost = round((float) $refund->details->sum(function ($detail) {
+            $unitCost = (float) ($detail->product?->cost_price ?? 0);
+
+            return $unitCost * (int) $detail->quantity;
+        }), 2);
+
+        if ($inventoryCost > 0) {
+            if (strtolower((string) $refund->return_condition) === 'resalable') {
+                $lines[] = ['1030', $inventoryCost, 0];
+                $lines[] = ['5010', 0, $inventoryCost];
+            } else {
+                $lines[] = ['5020', $inventoryCost, 0];
+                $lines[] = ['1030', 0, $inventoryCost];
+            }
         }
 
         return $this->createEntry([
@@ -267,7 +275,7 @@ class AccountingService
         });
     }
 
-    public function trialBalance(?string $asOf = null): array
+    public function trialBalance(?string $asOf = null, bool $includeZeros = false): array
     {
         $asOf = $asOf ?: now()->toDateString();
 
@@ -296,9 +304,132 @@ class AccountingService
                     'balance' => $normal,
                 ];
             })
-            ->filter(fn ($row) => abs($row['balance']) > 0.0001)
+            ->when(! $includeZeros, fn ($rows) => $rows->filter(fn ($row) => abs($row['balance']) > 0.0001))
             ->values()
             ->all();
+    }
+
+    /**
+     * Normal balance of an account as of a date (signed: positive = normal direction).
+     */
+    public function balanceAsOf(string $accountCode, ?string $asOf = null): float
+    {
+        $asOf = $asOf ?: now()->toDateString();
+        $account = Account::query()->where('account_code', $accountCode)->first();
+        if (! $account) {
+            return 0.0;
+        }
+
+        $row = JournalEntryLine::query()
+            ->selectRaw('COALESCE(SUM(journal_entry_lines.debit),0) as debit_total, COALESCE(SUM(journal_entry_lines.credit),0) as credit_total')
+            ->join('journal_entries', 'journal_entries.entry_id', '=', 'journal_entry_lines.entry_id')
+            ->where('journal_entry_lines.account_id', $account->account_id)
+            ->whereDate('journal_entries.entry_date', '<=', $asOf)
+            ->first();
+
+        $debits = (float) ($row->debit_total ?? 0);
+        $credits = (float) ($row->credit_total ?? 0);
+        $isCredit = strtolower((string) $account->normal_balance) === 'credit';
+
+        return round($isCredit ? $credits - $debits : $debits - $credits, 2);
+    }
+
+    /**
+     * Period debit/credit totals and net (normal-balance signed) for account codes.
+     *
+     * @param  list<string>  $codes
+     * @return array{debit:float,credit:float,net:float}
+     */
+    public function periodActivity(array $codes, string $from, string $to): array
+    {
+        $byCode = $this->periodActivityByCode($codes, $from, $to);
+        $debit = round(collect($byCode)->sum('debit'), 2);
+        $credit = round(collect($byCode)->sum('credit'), 2);
+
+        return [
+            'debit' => $debit,
+            'credit' => $credit,
+            'net' => round($debit - $credit, 2),
+        ];
+    }
+
+    /**
+     * One query for period activity keyed by account_code.
+     *
+     * @param  list<string>  $codes
+     * @return array<string, array{debit:float,credit:float,net:float}>
+     */
+    public function periodActivityByCode(array $codes, string $from, string $to): array
+    {
+        $accounts = Account::query()->whereIn('account_code', $codes)->get(['account_id', 'account_code']);
+        if ($accounts->isEmpty()) {
+            return [];
+        }
+
+        $idToCode = $accounts->pluck('account_code', 'account_id');
+        $rows = JournalEntryLine::query()
+            ->selectRaw('journal_entry_lines.account_id, COALESCE(SUM(journal_entry_lines.debit),0) as debit_total, COALESCE(SUM(journal_entry_lines.credit),0) as credit_total')
+            ->join('journal_entries', 'journal_entries.entry_id', '=', 'journal_entry_lines.entry_id')
+            ->whereIn('journal_entry_lines.account_id', $accounts->pluck('account_id'))
+            ->whereDate('journal_entries.entry_date', '>=', $from)
+            ->whereDate('journal_entries.entry_date', '<=', $to)
+            ->groupBy('journal_entry_lines.account_id')
+            ->get();
+
+        $out = [];
+        foreach ($codes as $code) {
+            $out[$code] = ['debit' => 0.0, 'credit' => 0.0, 'net' => 0.0];
+        }
+        foreach ($rows as $row) {
+            $code = (string) $idToCode->get($row->account_id);
+            if ($code === '') {
+                continue;
+            }
+            $debit = round((float) $row->debit_total, 2);
+            $credit = round((float) $row->credit_total, 2);
+            $out[$code] = [
+                'debit' => $debit,
+                'credit' => $credit,
+                'net' => round($debit - $credit, 2),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Map of account_code => signed normal balance from a trialBalance() result.
+     *
+     * @param  list<array{account:Account,balance:float}>  $rows
+     * @return array<string, float>
+     */
+    public function balanceMapFromTrial(array $rows): array
+    {
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(string) $row['account']->account_code] = round((float) $row['balance'], 2);
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  list<string>  $codes
+     * @param  array<string, float>  $map
+     */
+    public function sumFromMap(array $codes, array $map): float
+    {
+        return round(collect($codes)->sum(fn ($code) => (float) ($map[$code] ?? 0)), 2);
+    }
+
+    /**
+     * @param  list<string>  $codes
+     */
+    public function sumBalancesAsOf(array $codes, ?string $asOf = null): float
+    {
+        $map = $this->balanceMapFromTrial($this->trialBalance($asOf, true));
+
+        return $this->sumFromMap($codes, $map);
     }
 
     private function nextEntryNumber(): string

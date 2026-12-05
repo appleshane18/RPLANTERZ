@@ -3,100 +3,237 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
-use App\Models\Account;
-use App\Models\Expense;
-use App\Models\JournalEntryLine;
-use App\Models\SalesTransaction;
 use App\Services\AccountingService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class FinancialStatementController extends Controller
 {
+    /** @var array<string, array{title: string, short: string, description: string, icon: string, tile: string}> */
+    public const STATEMENTS = [
+        'income-statement' => [
+            'title' => 'Income Statement',
+            'short' => 'Profit & Loss',
+            'description' => 'Statement of operations for the selected period (PFRS for SMEs style).',
+            'icon' => 'trending-up',
+            'tile' => 'tile-green',
+        ],
+        'balance-sheet' => [
+            'title' => 'Balance Sheet',
+            'short' => 'Statement of Financial Position',
+            'description' => 'Assets, liabilities, and equity as of the period end date.',
+            'icon' => 'landmark',
+            'tile' => 'tile-violet',
+        ],
+        'statement-of-equity' => [
+            'title' => 'Statement of Changes in Equity',
+            'short' => 'Owner Equity',
+            'description' => 'Beginning equity, contributions, net income, drawings, and ending equity.',
+            'icon' => 'users',
+            'tile' => 'tile-sky',
+        ],
+        'cash-flow' => [
+            'title' => 'Statement of Cash Flows',
+            'short' => 'Cash Flow',
+            'description' => 'Indirect-method cash flows reconciling to ending cash.',
+            'icon' => 'banknote',
+            'tile' => 'tile-teal',
+        ],
+    ];
+
     public function index(Request $request, AccountingService $accounting): View
+    {
+        $payload = $this->buildPayload($request, $accounting);
+
+        return view('owner.financial-statements.index', array_merge($payload, [
+            'active' => 'statements',
+            'statements' => self::STATEMENTS,
+            'company' => config('company'),
+        ]));
+    }
+
+    public function show(Request $request, string $type, AccountingService $accounting): View
+    {
+        if (! array_key_exists($type, self::STATEMENTS)) {
+            throw new NotFoundHttpException('Unknown financial statement.');
+        }
+
+        $payload = $this->buildPayload($request, $accounting);
+
+        return view('owner.financial-statements.show', array_merge($payload, [
+            'active' => 'statements',
+            'type' => $type,
+            'meta' => self::STATEMENTS[$type],
+            'statements' => self::STATEMENTS,
+            'company' => config('company'),
+        ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildPayload(Request $request, AccountingService $accounting): array
     {
         $from = $request->query('from', now()->startOfMonth()->toDateString());
         $to = $request->query('to', now()->toDateString());
+        $openingDate = Carbon::parse($from)->subDay()->toDateString();
 
-        $accountBalances = collect($accounting->trialBalance($to))->keyBy(fn ($row) => $row['account']->account_code);
+        // 3 Azure round-trips instead of dozens of per-account queries.
+        $closingMap = $accounting->balanceMapFromTrial($accounting->trialBalance($to, true));
+        $openingMap = $accounting->balanceMapFromTrial($accounting->trialBalance($openingDate, true));
+        $periodCodes = ['4010', '4020', '5010', '5020', '6010', '6020', '6030', '6040', '6050', '6090', '3010', '3020'];
+        $period = $accounting->periodActivityByCode($periodCodes, $from, $to);
 
-        $sumCodes = function (array $codes) use ($accountBalances): float {
-            return round(collect($codes)->sum(fn ($code) => (float) ($accountBalances->get($code)['balance'] ?? 0)), 2);
-        };
+        $bal = fn (array $map, string $code): float => (float) ($map[$code] ?? 0);
+        $act = fn (string $code): array => $period[$code] ?? ['debit' => 0.0, 'credit' => 0.0, 'net' => 0.0];
 
-        $periodMovement = function (array $codes) use ($from, $to): float {
-            return round(
-                (float) JournalEntryLine::query()
-                    ->whereIn('account_id', Account::whereIn('account_code', $codes)->pluck('account_id'))
-                    ->whereHas('entry', fn ($q) => $q->whereBetween('entry_date', [$from, $to]))
-                    ->selectRaw('SUM(credit - debit) as net')
-                    ->value('net') * -1,
-                2
-            );
-        };
+        // --- Income statement ---
+        $grossSales = round($act('4010')['credit'] - $act('4010')['debit'], 2);
+        $salesReturns = round($act('4020')['debit'] - $act('4020')['credit'], 2);
+        $netSales = round($grossSales - $salesReturns, 2);
+        $cogs = round($act('5010')['debit'] - $act('5010')['credit'], 2);
+        $inventoryLoss = round($act('5020')['debit'] - $act('5020')['credit'], 2);
+        $grossProfit = round($netSales - $cogs - $inventoryLoss, 2);
 
-        $salesRevenue = (float) SalesTransaction::query()
-            ->whereBetween('transaction_date', [$from.' 00:00:00', $to.' 23:59:59'])
-            ->sum('total_amount');
-
-        $expensesRecorded = (float) Expense::query()
-            ->where('is_voided', false)
-            ->whereBetween('expense_date', [$from, $to])
-            ->sum('amount');
-
-        $revenue = max($sumCodes(['4010']) - $sumCodes(['4020']), $salesRevenue);
-        $cogs = $sumCodes(['5010']);
-        $grossProfit = round($revenue - $cogs, 2);
-
-        $operatingExpenses = round(
-            $sumCodes(['6010', '6020', '6030', '6040', '6050', '6090', '5020']),
-            2
-        );
-
+        $opexCodes = [
+            '6010' => 'Salaries expense',
+            '6020' => 'Utilities expense',
+            '6030' => 'Rent expense',
+            '6040' => 'Depreciation expense',
+            '6050' => 'Interest expense',
+            '6090' => 'Other operating expenses',
+        ];
+        $opexLines = [];
+        $operatingExpenses = 0.0;
+        foreach ($opexCodes as $code => $label) {
+            $amount = round($act($code)['debit'] - $act($code)['credit'], 2);
+            if (abs($amount) > 0.0001) {
+                $opexLines[] = ['code' => $code, 'label' => $label, 'amount' => $amount];
+            }
+            $operatingExpenses += $amount;
+        }
+        $operatingExpenses = round($operatingExpenses, 2);
         $netIncome = round($grossProfit - $operatingExpenses, 2);
 
-        $assets = round(
-            $sumCodes(['1010', '1020', '1030', '1110', '1120', '1130', '1140']) - $sumCodes(['1190']),
+        // --- Balance sheet ---
+        $cash = $bal($closingMap, '1010');
+        $ar = $bal($closingMap, '1020');
+        $inventory = $bal($closingMap, '1030');
+        $ppeGross = $accounting->sumFromMap(['1110', '1120', '1130', '1140'], $closingMap);
+        $accumDep = $bal($closingMap, '1190');
+        $ppeNet = round($ppeGross - $accumDep, 2);
+        $totalAssets = round($cash + $ar + $inventory + $ppeNet, 2);
+
+        $loansPayable = $bal($closingMap, '2010');
+        $totalLiabilities = round($loansPayable, 2);
+
+        $equityCapital = $bal($closingMap, '3010');
+        $equityDrawings = $bal($closingMap, '3020');
+        $salesToDate = $bal($closingMap, '4010');
+        $returnsToDate = $bal($closingMap, '4020');
+        $cogsToDate = $bal($closingMap, '5010');
+        $lossToDate = $bal($closingMap, '5020');
+        $opexToDate = $accounting->sumFromMap(['6010', '6020', '6030', '6040', '6050', '6090'], $closingMap);
+        $currentEarnings = $netIncome;
+        $priorEarnings = max(0, round(
+            ($salesToDate - $returnsToDate - $cogsToDate - $lossToDate - $opexToDate) - $netIncome,
+            2
+        ));
+        $totalEquity = round($equityCapital - $equityDrawings + $priorEarnings + $currentEarnings, 2);
+        $impliedEquity = round($totalAssets - $totalLiabilities, 2);
+        if (abs($impliedEquity - $totalEquity) > 0.05) {
+            $priorEarnings = round($impliedEquity - ($equityCapital - $equityDrawings + $currentEarnings), 2);
+            $totalEquity = $impliedEquity;
+        }
+
+        $openAssets = round(
+            $accounting->sumFromMap(['1010', '1020', '1030', '1110', '1120', '1130', '1140'], $openingMap)
+            - $bal($openingMap, '1190'),
             2
         );
-        $liabilities = $sumCodes(['2010']);
-        $equityAccounts = $sumCodes(['3010']) - $sumCodes(['3020']);
-        $totalEquity = round($equityAccounts + $netIncome, 2);
+        $beginningEquity = round($openAssets - $bal($openingMap, '2010'), 2);
 
-        $depreciation = $periodMovement(['6040']);
-        $cashBalance = $sumCodes(['1010']);
+        $capitalContributions = round($act('3010')['credit'] - $act('3010')['debit'], 2);
+        $periodWithdrawals = round($act('3020')['debit'] - $act('3020')['credit'], 2);
 
-        $cashFlow = [
-            'operating' => round($netIncome + abs($depreciation) - ($periodMovement(['1020']) * -1), 2),
-            'investing' => round($periodMovement(['1110', '1120', '1130', '1140']) * -1, 2),
-            'financing' => round($periodMovement(['2010', '3010', '3020']) * -1, 2),
-            'ending_cash' => $cashBalance,
-        ];
+        // --- Cash flows ---
+        $beginCash = $bal($openingMap, '1010');
+        $endCash = $cash;
+        $deltaAr = round($ar - $bal($openingMap, '1020'), 2);
+        $deltaInv = round($inventory - $bal($openingMap, '1030'), 2);
+        $depreciation = (float) (collect($opexLines)->firstWhere('code', '6040')['amount'] ?? 0);
+        $operatingCash = round($netIncome + $depreciation - $deltaAr - $deltaInv, 2);
 
-        return view('owner.financial-statements', [
-            'active' => 'statements',
+        $ppeIncrease = round(
+            $accounting->sumFromMap(['1110', '1120', '1130', '1140'], $closingMap)
+            - $accounting->sumFromMap(['1110', '1120', '1130', '1140'], $openingMap),
+            2
+        );
+        $investingCash = round(-1 * max($ppeIncrease, 0), 2);
+        $loanDelta = round($loansPayable - $bal($openingMap, '2010'), 2);
+        $financingCash = round($loanDelta + $capitalContributions - $periodWithdrawals, 2);
+        $netChangeCash = round($operatingCash + $investingCash + $financingCash, 2);
+
+        return [
             'from' => $from,
             'to' => $to,
             'income' => [
-                'revenue' => $revenue,
+                'gross_sales' => $grossSales,
+                'sales_returns' => $salesReturns,
+                'net_sales' => $netSales,
                 'cogs' => $cogs,
+                'inventory_loss' => $inventoryLoss,
                 'gross_profit' => $grossProfit,
+                'opex_lines' => $opexLines,
                 'operating_expenses' => $operatingExpenses,
-                'expenses_recorded' => $expensesRecorded,
                 'net_income' => $netIncome,
             ],
             'balance' => [
-                'assets' => $assets,
-                'liabilities' => $liabilities,
-                'equity' => $totalEquity,
+                'cash' => $cash,
+                'ar' => $ar,
+                'inventory' => $inventory,
+                'ppe_gross' => $ppeGross,
+                'accum_dep' => $accumDep,
+                'ppe_net' => $ppeNet,
+                'total_assets' => $totalAssets,
+                'loans_payable' => $loansPayable,
+                'total_liabilities' => $totalLiabilities,
+                'capital' => $equityCapital,
+                'withdrawals' => $equityDrawings,
+                'prior_earnings' => $priorEarnings,
+                'current_earnings' => $currentEarnings,
+                'total_equity' => $totalEquity,
+                'liabilities_and_equity' => round($totalLiabilities + $totalEquity, 2),
             ],
             'equity' => [
-                'capital' => $sumCodes(['3010']),
-                'withdrawals' => $sumCodes(['3020']),
+                'beginning' => $beginningEquity,
+                'contributions' => $capitalContributions,
                 'net_income' => $netIncome,
-                'total' => $totalEquity,
+                'withdrawals' => $periodWithdrawals,
+                'ending' => $totalEquity,
             ],
-            'cashFlow' => $cashFlow,
-        ]);
+            'cashFlow' => [
+                'net_income' => $netIncome,
+                'depreciation' => $depreciation,
+                'delta_ar' => $deltaAr,
+                'delta_inventory' => $deltaInv,
+                'operating' => $operatingCash,
+                'investing' => $investingCash,
+                'financing' => $financingCash,
+                'net_change' => $netChangeCash,
+                'beginning_cash' => $beginCash,
+                'ending_cash' => $endCash,
+                'reconciled' => abs(($beginCash + $netChangeCash) - $endCash) < 0.05,
+            ],
+            // Index card previews
+            'preview' => [
+                'income' => $netIncome,
+                'assets' => $totalAssets,
+                'equity' => $totalEquity,
+                'cash' => $endCash,
+            ],
+        ];
     }
 }
