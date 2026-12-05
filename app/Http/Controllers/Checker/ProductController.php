@@ -67,11 +67,11 @@ class ProductController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validatedProduct($request);
-        $this->inventoryService->upsertProduct($request->user(), $data);
+        $product = $this->inventoryService->upsertProduct($request->user(), $data);
 
         return redirect()
-            ->route('checker.products.index')
-            ->with('success', 'Product created successfully.');
+            ->route('checker.products.barcode', $product)
+            ->with('success', 'Product saved. Print or show this barcode for cashier scanning.');
     }
 
     public function edit(Request $request, Product $product): View
@@ -98,11 +98,28 @@ class ProductController extends Controller
     {
         $data = $this->validatedProduct($request, $product);
         $data['product_id'] = $product->product_id;
-        $this->inventoryService->upsertProduct($request->user(), $data);
+        $product = $this->inventoryService->upsertProduct($request->user(), $data);
 
         return redirect()
-            ->route('checker.products.index')
-            ->with('success', 'Product updated successfully.');
+            ->route('checker.products.barcode', $product)
+            ->with('success', 'Product updated. Barcode ready for printing and cashier scanning.');
+    }
+
+    public function barcode(Request $request, Product $product): View
+    {
+        $user = $request->user()->loadMissing('branch');
+        $stock = (int) Inventory::query()
+            ->where('product_id', $product->product_id)
+            ->where('branch_id', $user->branch_id)
+            ->value('quantity');
+
+        return view('checker.barcode-show', [
+            'currentUser' => $user,
+            'branch' => $user->branch,
+            'active' => 'barcodes',
+            'product' => $product,
+            'stock' => $stock,
+        ]);
     }
 
     public function checkBarcode(Request $request): JsonResponse

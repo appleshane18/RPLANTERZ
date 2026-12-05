@@ -26,7 +26,10 @@
         object-fit: cover;
     }
     #barcodeReader img {
-        display: none !important;
+        max-width: 100%;
+        border-radius: 0.75rem;
+        object-fit: contain;
+        background: #0f172a;
     }
 </style>
 @endpush
@@ -239,7 +242,7 @@
                 <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-agri-500">Barcode Scanner</p>
                 <h2 class="mt-1 text-xl font-extrabold text-slate-900">Camera scan</h2>
                 <p class="mt-1 text-sm text-slate-500">
-                    Point your webcam or phone camera at the product barcode.
+                    Point the camera at a printed barcode, or upload a barcode photo.
                 </p>
             </div>
             <button id="closeScannerButton" type="button" aria-label="Close scanner"
@@ -266,6 +269,15 @@
             </div>
         </div>
 
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <label class="btn btn-outline-agri btn-sm cursor-pointer">
+                <i data-lucide="image" class="h-4 w-4"></i>
+                Scan barcode photo
+                <input id="barcodeImageInput" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <span class="text-xs text-slate-400">Works with screenshots or phone pictures of labels.</span>
+        </div>
+
         <div id="scannerViewport" class="mt-4 overflow-hidden rounded-xl border-2 border-slate-200 bg-slate-900 transition">
             <div id="barcodeReader" class="min-h-[280px]"></div>
         </div>
@@ -286,7 +298,7 @@
             Camera is idle. Tap Start to begin scanning.
         </p>
         <p class="mt-2 text-xs text-slate-400">
-            Only registered product barcodes are accepted. Tip: on phones, use the rear camera. HTTPS/localhost is required for camera access.
+            Only registered product barcodes are accepted. Use a clear CODE128/EAN label, rear camera on phones, or upload a barcode photo. HTTPS/localhost required for camera access.
         </p>
     </div>
 </div>
@@ -392,6 +404,7 @@
         scannerModal: document.getElementById('scannerModal'),
         cameraSelect: document.getElementById('cameraSelect'),
         startCameraButton: document.getElementById('startCameraButton'),
+        barcodeImageInput: document.getElementById('barcodeImageInput'),
         stopCameraButton: document.getElementById('stopCameraButton'),
         scannerStatus: document.getElementById('scannerStatus'),
         scannerAlert: document.getElementById('scannerAlert'),
@@ -1021,22 +1034,26 @@
         setScannerStatus('Starting camera...', null);
 
         const scanConfig = {
-            fps: 10,
+            fps: 15,
             qrbox: function (viewfinderWidth, viewfinderHeight) {
-                const width = Math.floor(viewfinderWidth * 0.85);
-                const height = Math.floor(Math.min(180, viewfinderHeight * 0.45));
-                return { width: width, height: height };
+                const width = Math.floor(Math.min(viewfinderWidth * 0.92, viewfinderWidth - 24));
+                const height = Math.floor(Math.min(Math.max(140, viewfinderHeight * 0.55), viewfinderHeight - 24));
+                return { width: Math.max(180, width), height: Math.max(120, height) };
             },
             aspectRatio: 1.777,
+            disableFlip: false,
+            experimentalFeatures: {
+                useBarCodeDetectorIfSupported: true,
+            },
         };
 
         if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
             scanConfig.formatsToSupport = [
+                Html5QrcodeSupportedFormats.CODE_128,
                 Html5QrcodeSupportedFormats.EAN_13,
                 Html5QrcodeSupportedFormats.EAN_8,
                 Html5QrcodeSupportedFormats.UPC_A,
                 Html5QrcodeSupportedFormats.UPC_E,
-                Html5QrcodeSupportedFormats.CODE_128,
                 Html5QrcodeSupportedFormats.CODE_39,
                 Html5QrcodeSupportedFormats.CODE_93,
                 Html5QrcodeSupportedFormats.ITF,
@@ -1065,7 +1082,7 @@
             clearScannerAlert();
             lastBarcodeSeenAt = Date.now();
             scheduleNoBarcodeWatch();
-            setScannerStatus('Scanning registered barcodes only... point at a product barcode.', 'success');
+            setScannerStatus('Scanning... point at a printed barcode or barcode photo on screen.', 'success');
         } catch (firstError) {
             try {
                 // Mobile fallback if device IDs are unstable.
@@ -1081,7 +1098,7 @@
                 clearScannerAlert();
                 lastBarcodeSeenAt = Date.now();
                 scheduleNoBarcodeWatch();
-                setScannerStatus('Scanning with rear camera... registered barcodes only.', 'success');
+                setScannerStatus('Scanning with rear camera... printed labels and photos supported.', 'success');
             } catch (error) {
                 ui.startCameraButton.disabled = false;
                 ui.stopCameraButton.disabled = true;
@@ -1093,6 +1110,43 @@
                     'error'
                 );
             }
+        }
+    }
+
+    async function scanBarcodeImage(file) {
+        if (!file) return;
+
+        try {
+            await loadScannerLibrary();
+        } catch (error) {
+            showScannerAlert((error && error.message) || 'Scanner library failed to load.');
+            return;
+        }
+
+        if (typeof Html5Qrcode === 'undefined') {
+            showScannerAlert('Scanner library failed to load.');
+            return;
+        }
+
+        if (isScannerRunning) {
+            await stopCameraScanner();
+        }
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode('barcodeReader');
+        }
+
+        setScannerStatus('Reading barcode from photo...', null);
+        clearScannerAlert();
+
+        try {
+            const decodedText = await html5QrCode.scanFile(file, true);
+            lastBarcodeSeenAt = Date.now();
+            setScannerStatus('Photo decoded: ' + decodedText, 'success');
+            await addProductFromCode(decodedText, 'camera');
+        } catch (error) {
+            showScannerAlert('Could not read a barcode from that photo. Use a clearer, closer image of the label.');
+            setScannerStatus((error && error.message) || 'Photo scan failed.', 'error');
         }
     }
 
@@ -1577,6 +1631,12 @@
     ui.openScannerButton.addEventListener('click', openScannerModal);
     ui.closeScannerButton.addEventListener('click', closeScannerModal);
     ui.startCameraButton.addEventListener('click', startCameraScanner);
+    ui.barcodeImageInput?.addEventListener('change', async function (event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        await scanBarcodeImage(file);
+    });
     ui.stopCameraButton.addEventListener('click', stopCameraScanner);
     ui.posBarcodeWarningClose?.addEventListener('click', clearUnregisteredBarcodeWarning);
 

@@ -80,9 +80,14 @@
                                 ])>{{ $status }}</span>
                             </td>
                             <td class="px-5 py-4">
-                                <a href="{{ route('checker.products.edit', $product) }}" class="btn btn-sm btn-ghost" aria-label="Edit">
-                                    <i data-lucide="pencil" class="h-4 w-4"></i>
-                                </a>
+                                <div class="flex items-center gap-1">
+                                    <a href="{{ route('checker.products.barcode', $product) }}" class="btn btn-sm btn-ghost" aria-label="Barcode">
+                                        <i data-lucide="barcode" class="h-4 w-4"></i>
+                                    </a>
+                                    <a href="{{ route('checker.products.edit', $product) }}" class="btn btn-sm btn-ghost" aria-label="Edit">
+                                        <i data-lucide="pencil" class="h-4 w-4"></i>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty

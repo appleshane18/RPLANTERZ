@@ -411,10 +411,23 @@ class InventoryService
     private function generateBarcode(): string
     {
         do {
-            $barcode = '480'.str_pad((string) random_int(0, 999999999), 9, '0', STR_PAD_LEFT);
+            // Build a valid EAN-13 so printed labels scan reliably from camera/photos.
+            $body = '480'.str_pad((string) random_int(0, 999999999), 9, '0', STR_PAD_LEFT);
+            $barcode = $body.$this->ean13CheckDigit($body);
         } while (Product::query()->where('barcode', $barcode)->exists());
 
         return $barcode;
+    }
+
+    private function ean13CheckDigit(string $twelveDigits): string
+    {
+        $sum = 0;
+        for ($i = 0; $i < 12; $i++) {
+            $digit = (int) $twelveDigits[$i];
+            $sum += ($i % 2 === 0) ? $digit : $digit * 3;
+        }
+
+        return (string) ((10 - ($sum % 10)) % 10);
     }
 
     private function assertBranch(User $checker): void

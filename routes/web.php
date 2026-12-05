@@ -161,6 +161,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/products/barcode-check', [CheckerProductController::class, 'checkBarcode'])->name('products.barcode-check');
             Route::get('/products/{product}/edit', [CheckerProductController::class, 'edit'])->name('products.edit');
             Route::put('/products/{product}', [CheckerProductController::class, 'update'])->name('products.update');
+            Route::get('/products/{product}/barcode', [CheckerProductController::class, 'barcode'])->name('products.barcode');
 
             Route::get('/purchases', [CheckerPurchaseController::class, 'index'])->name('purchases.index');
             Route::post('/purchases', [CheckerPurchaseController::class, 'store'])->name('purchases.store');
