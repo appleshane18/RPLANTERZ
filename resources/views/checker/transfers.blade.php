@@ -183,7 +183,7 @@
                 </div>
             </div>
         @else
-            <div class="overflow-x-auto">
+            <div class="table-scroll-hint overflow-x-auto">
                 <table class="w-full min-w-[980px] text-left text-sm">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         <tr>

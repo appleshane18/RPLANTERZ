@@ -145,7 +145,7 @@
             <p class="section-kicker">Batch History</p>
             <h2 class="mt-1 text-lg font-extrabold text-slate-900">Recent purchases</h2>
         </div>
-        <div class="overflow-x-auto">
+        <div class="table-scroll-hint overflow-x-auto">
             <table class="w-full min-w-[860px] text-left text-sm">
                 <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     <tr>

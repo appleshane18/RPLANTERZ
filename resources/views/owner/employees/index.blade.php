@@ -19,7 +19,7 @@
     </div>
 
     <section id="exportableDocument" class="soft-card overflow-hidden" data-export-name="Employees-List">
-        <div class="overflow-x-auto">
+        <div class="table-scroll-hint overflow-x-auto">
             <table class="min-w-full text-left text-sm">
                 <thead class="bg-slate-50/90 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
                     <tr>

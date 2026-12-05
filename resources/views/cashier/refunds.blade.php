@@ -62,7 +62,7 @@
                 @include('partials.export-menu', ['target' => '#exportableDocument', 'label' => 'Export'])
             </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="table-scroll-hint overflow-x-auto">
             <table class="w-full min-w-[750px] text-left text-sm">
                 <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     <tr>

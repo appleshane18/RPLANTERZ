@@ -12,6 +12,24 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Needed for Cloudflare/ngrok HTTPS tunnels + future reverse proxies.
+        // Without this, CSS/JS become http:// on an https:// page (mixed content = broken design).
+        $middleware->trustProxies(at: '*');
+
+        // Already signed-in users opening /login should go to their portal, not Home.
+        $middleware->redirectUsersTo(function (Request $request) {
+            $role = strtolower((string) ($request->user()?->role ?? ''));
+
+            return match ($role) {
+                'owner' => '/owner/dashboard',
+                'cashier' => '/cashier/pos',
+                'checker' => '/checker/inventory',
+                default => '/login?role=employee',
+            };
+        });
+
+        $middleware->redirectGuestsTo('/login?role=employee');
+
         // register the aliases for our custom middlewares
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,

@@ -114,19 +114,21 @@
                 <h2 class="mt-1 text-lg font-extrabold text-slate-900">View dashboard by branch</h2>
                 <p class="mt-1 text-sm text-slate-500">Switch between consolidated and per-branch charts.</p>
             </div>
-            <form method="GET" action="{{ route('owner.dashboard') }}" class="flex flex-wrap items-center gap-2" id="branchFilterForm">
-                <a href="{{ route('owner.dashboard') }}"
-                    class="btn btn-sm {{ $branchId ? 'btn-ghost' : 'btn-primary' }}">
-                    All Branches
-                </a>
-                @foreach ($branches as $branch)
-                    <a href="{{ route('owner.dashboard', ['branch_id' => $branch->branch_id]) }}"
-                        class="btn btn-sm {{ (int) $branchId === (int) $branch->branch_id ? 'btn-primary' : 'btn-ghost' }}">
-                        {{ $branch->branch_name }}
+            <form method="GET" action="{{ route('owner.dashboard') }}" class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" id="branchFilterForm">
+                <div class="hidden flex-wrap items-center gap-2 sm:flex">
+                    <a href="{{ route('owner.dashboard') }}"
+                        class="btn btn-sm {{ $branchId ? 'btn-ghost' : 'btn-primary' }}">
+                        All Branches
                     </a>
-                @endforeach
+                    @foreach ($branches as $branch)
+                        <a href="{{ route('owner.dashboard', ['branch_id' => $branch->branch_id]) }}"
+                            class="btn btn-sm {{ (int) $branchId === (int) $branch->branch_id ? 'btn-primary' : 'btn-ghost' }}">
+                            {{ $branch->branch_name }}
+                        </a>
+                    @endforeach
+                </div>
                 <label class="sr-only" for="branchSelect">Branch</label>
-                <select id="branchSelect" name="branch_id" class="field h-10 w-full max-w-[220px] sm:ml-2"
+                <select id="branchSelect" name="branch_id" class="field h-11 w-full sm:ml-0 sm:max-w-[220px]"
                     onchange="window.location = this.value ? '{{ route('owner.dashboard') }}?branch_id=' + this.value : '{{ route('owner.dashboard') }}'">
                     <option value="">All Branches</option>
                     @foreach ($branches as $branch)
@@ -198,8 +200,9 @@
                         @endif
                     </div>
                 </div>
+                <p class="px-5 pt-3 text-xs font-semibold text-slate-400 md:hidden">Tap chart for details · swipe if needed</p>
                 <div class="relative overflow-x-auto p-4 sm:p-5" id="salesTrendWrap">
-                    <svg viewBox="0 0 {{ $chartW }} {{ $chartH }}" class="min-w-[680px] w-full" role="img"
+                    <svg viewBox="0 0 {{ $chartW }} {{ $chartH }}" class="h-auto w-full min-w-0 sm:min-w-[680px]" role="img"
                         aria-label="Sales trend chart" id="salesTrendChart">
                         <defs>
                             <linearGradient id="selectedTrendFill" x1="0" y1="0" x2="0" y2="1">
@@ -580,13 +583,24 @@
 
     document.querySelectorAll('.trend-day-hit, [data-chart-tip]').forEach(function (el) {
         el.addEventListener('pointerenter', function (event) {
+            if (event.pointerType === 'touch') return;
             if (el.classList.contains('trend-day-hit')) activateGroup(el);
             showTip(el, event.clientX, event.clientY);
         });
         el.addEventListener('pointermove', function (event) {
+            if (event.pointerType === 'touch') return;
             showTip(el, event.clientX, event.clientY);
         });
-        el.addEventListener('pointerleave', hideTip);
+        el.addEventListener('pointerleave', function (event) {
+            if (event.pointerType === 'touch') return;
+            hideTip();
+        });
+        el.addEventListener('click', function (event) {
+            const rect = el.getBoundingClientRect();
+            if (el.classList.contains('trend-day-hit')) activateGroup(el);
+            showTip(el, rect.left + rect.width / 2, Math.max(rect.top, 12));
+            event.stopPropagation();
+        });
         el.addEventListener('focus', function (event) {
             const rect = el.getBoundingClientRect();
             if (el.classList.contains('trend-day-hit')) activateGroup(el);
@@ -595,6 +609,11 @@
         el.addEventListener('blur', hideTip);
         if (el.classList.contains('trend-day-hit') || el.hasAttribute('data-chart-tip')) {
             el.setAttribute('tabindex', '0');
+        }
+    });
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('.trend-day-hit, [data-chart-tip], #chartTip')) {
+            hideTip();
         }
     });
 

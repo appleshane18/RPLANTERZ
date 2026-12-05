@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>RPLANTERZ | RBS Planterz Agri-Supply</title>
     <meta name="description" content="Browse agricultural products and explore the RPLANTERZ system for sales, inventory, finance, and BIR reference reporting across Kabacan and M'lang." />
 
@@ -427,13 +427,15 @@
             height: 100%;
             width: min(20rem, 88vw);
             background: #fff;
-            padding: 1.25rem;
+            padding: max(1.25rem, env(safe-area-inset-top, 0px)) 1.25rem max(1.25rem, env(safe-area-inset-bottom, 0px));
             transform: translateX(100%);
             transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
             box-shadow: -20px 0 50px rgba(7, 24, 16, 0.12);
             display: flex;
             flex-direction: column;
             gap: 0.35rem;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
         }
 
         .mobile-drawer.is-open .mobile-drawer__panel { transform: none; }
@@ -546,12 +548,12 @@
                 <p class="mt-5 max-w-xl text-[1.08rem] leading-relaxed text-white/90 reveal reveal-delay-2">
                     Quality farm supplies for Kabacan and M'lang — browse stock online, then pick up and pay at your branch.
                 </p>
-                <div class="mt-8 flex flex-wrap gap-3 reveal reveal-delay-3">
-                    <a href="{{ route('catalog.index') }}" class="btn btn-primary">
+                <div class="mt-8 flex flex-col gap-3 reveal reveal-delay-3 sm:flex-row sm:flex-wrap">
+                    <a href="{{ route('catalog.index') }}" class="btn btn-primary w-full sm:w-auto">
                         Browse Catalog
                         <span aria-hidden="true">→</span>
                     </a>
-                    <a href="#features" class="btn btn-ghost">Explore the system</a>
+                    <a href="#features" class="btn btn-ghost w-full sm:w-auto">Explore the system</a>
                 </div>
             </div>
         </section>

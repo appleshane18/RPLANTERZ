@@ -20,14 +20,14 @@
             <small class="text-xs text-slate-500">{{ $roleLabel }}</small>
         </div>
         @if ($mode === 'confirm')
-            <button type="button" class="danger" data-user-logout-confirm role="menuitem">
+            <button type="button" class="user-menu__item danger" data-user-logout-confirm role="menuitem">
                 <i data-lucide="log-out" class="h-4 w-4"></i>
                 Log Out
             </button>
         @else
-            <form method="POST" action="{{ route('logout') }}">
+            <form method="POST" action="{{ route('logout') }}" data-user-logout-form>
                 @csrf
-                <button type="submit" class="danger" role="menuitem">
+                <button type="submit" class="user-menu__item danger" role="menuitem">
                     <i data-lucide="log-out" class="h-4 w-4"></i>
                     Log Out
                 </button>

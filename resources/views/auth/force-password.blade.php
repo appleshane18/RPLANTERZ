@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Change Password | RPLANTERZ</title>
   @include('partials.head-assets')
 
   <style>
     body {
-      min-width: 320px;
+      min-width: 0;
+      overflow-x: clip;
     }
 
     .password-input:focus {
@@ -29,7 +30,7 @@
     };
   @endphp
 
-  <main class="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 sm:px-6">
+  <main class="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-8 sm:px-6 sm:py-10">
     <img
       src="{{ asset('assets/rplanterz-farm-landscape.png') }}"
       alt="RPLANTERZ agricultural farm"

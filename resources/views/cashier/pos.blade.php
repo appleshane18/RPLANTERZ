@@ -46,20 +46,20 @@
     </p>
 </section>
 
-<main class="page-shell p-4 sm:p-6">
-    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(440px,1fr)]">
-        <section class="soft-card p-5 sm:p-6">
-            <div class="flex items-start justify-between gap-4">
-                <div>
+<main class="page-shell has-mobile-cart-bar p-4 sm:p-6">
+    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(min(100%,440px),1fr)]">
+        <section class="soft-card p-4 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
                     <p class="section-kicker">Product Entry</p>
-                    <h2 class="mt-2 text-xl font-extrabold text-slate-900">Scan or search a product</h2>
+                    <h2 class="mt-2 text-lg font-extrabold text-slate-900 sm:text-xl">Scan or search a product</h2>
                 </div>
-                <span id="productCatalogCount" class="chip chip-slate">
+                <span id="productCatalogCount" class="chip chip-slate shrink-0">
                     0 products
                 </span>
             </div>
 
-            <div class="mt-6 rounded-xl border border-slate-200 bg-[#f8faf8] p-4">
+            <div class="mt-5 rounded-xl border border-slate-200 bg-[#f8faf8] p-3 sm:mt-6 sm:p-4">
                 <div class="mb-3 flex flex-wrap items-center gap-2">
                     <span class="chip chip-green">In-app camera scanner</span>
                     <span id="usbScannerStatus" class="chip chip-slate">
@@ -67,17 +67,17 @@
                     </span>
                 </div>
 
-                <div class="scanner-grid relative flex min-h-[240px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-agri-200 bg-white px-4 text-center">
-                    <span class="absolute left-5 top-5 h-8 w-8 border-l-2 border-t-2 border-agri-700"></span>
-                    <span class="absolute right-5 top-5 h-8 w-8 border-r-2 border-t-2 border-agri-700"></span>
-                    <span class="absolute bottom-5 left-5 h-8 w-8 border-b-2 border-l-2 border-agri-700"></span>
-                    <span class="absolute bottom-5 right-5 h-8 w-8 border-b-2 border-r-2 border-agri-700"></span>
+                <div class="scanner-grid relative flex min-h-[140px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-agri-200 bg-white px-4 py-5 text-center sm:min-h-[240px]">
+                    <span class="absolute left-5 top-5 hidden h-8 w-8 border-l-2 border-t-2 border-agri-700 sm:block"></span>
+                    <span class="absolute right-5 top-5 hidden h-8 w-8 border-r-2 border-t-2 border-agri-700 sm:block"></span>
+                    <span class="absolute bottom-5 left-5 hidden h-8 w-8 border-b-2 border-l-2 border-agri-700 sm:block"></span>
+                    <span class="absolute bottom-5 right-5 hidden h-8 w-8 border-b-2 border-r-2 border-agri-700 sm:block"></span>
 
-                    <span class="grid h-16 w-16 place-items-center rounded-full bg-agri-50 text-agri-600">
-                        <i data-lucide="camera" class="h-8 w-8"></i>
+                    <span class="grid h-12 w-12 place-items-center rounded-full bg-agri-50 text-agri-600 sm:h-16 sm:w-16">
+                        <i data-lucide="camera" class="h-6 w-6 sm:h-8 sm:w-8"></i>
                     </span>
-                    <h3 class="mt-5 text-lg font-bold text-slate-800">Scan with camera</h3>
-                    <p class="mt-2 max-w-md text-sm text-slate-500">
+                    <h3 class="mt-3 text-base font-bold text-slate-800 sm:mt-5 sm:text-lg">Scan with camera</h3>
+                    <p class="mt-2 hidden max-w-md text-sm text-slate-500 sm:block">
                         Use your laptop webcam or phone camera to scan product barcodes. Works on desktop and mobile browsers.
                     </p>
                 </div>
@@ -145,8 +145,8 @@
             </div>
         </section>
 
-        <aside class="soft-card overflow-hidden xl:sticky xl:top-[108px]">
-            <div class="flex min-h-[86px] items-center justify-between border-b border-slate-200 px-5">
+        <aside id="posCart" class="soft-card overflow-hidden xl:sticky xl:top-[108px]">
+            <div class="flex min-h-[86px] flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 sm:px-5">
                 <div>
                     <p class="section-kicker">Current Sale</p>
                     <div class="mt-2 flex items-center gap-2">
@@ -160,21 +160,21 @@
                 </button>
             </div>
 
-            <div id="cartItems" class="custom-scrollbar max-h-[430px] divide-y divide-slate-200 overflow-y-auto"></div>
+            <div id="cartItems" class="custom-scrollbar max-h-[min(430px,50dvh)] divide-y divide-slate-200 overflow-y-auto"></div>
 
-            <div id="emptyCart" class="flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
-                <span class="grid h-16 w-16 place-items-center rounded-full bg-slate-100 text-slate-400">
-                    <i data-lucide="shopping-cart" class="h-8 w-8"></i>
+            <div id="emptyCart" class="flex min-h-[180px] flex-col items-center justify-center p-6 text-center sm:min-h-[260px] sm:p-8">
+                <span class="grid h-14 w-14 place-items-center rounded-full bg-slate-100 text-slate-400 sm:h-16 sm:w-16">
+                    <i data-lucide="shopping-cart" class="h-7 w-7 sm:h-8 sm:w-8"></i>
                 </span>
-                <h3 class="mt-4 text-lg font-bold text-slate-700">Your cart is empty</h3>
+                <h3 class="mt-4 text-base font-bold text-slate-700 sm:text-lg">Your cart is empty</h3>
                 <p class="mt-2 text-sm text-slate-500">Scan or search for a product to begin a sale.</p>
             </div>
 
-            <div class="border-t border-slate-200 bg-[#fbfcfb] p-5">
+            <div class="border-t border-slate-200 bg-[#fbfcfb] p-4 sm:p-5">
                 <div class="flex items-end justify-between gap-4">
                     <div>
                         <p class="text-xs font-extrabold uppercase tracking-[0.12em] text-agri-700">Total Amount Due</p>
-                        <strong id="totalAmount" class="mt-2 block text-3xl font-extrabold text-[#064d2a]">₱0.00</strong>
+                        <strong id="totalAmount" class="mt-2 block text-2xl font-extrabold text-[#064d2a] sm:text-3xl">₱0.00</strong>
                     </div>
                     <span id="totalItems" class="text-xs font-semibold text-slate-400">0 items</span>
                 </div>
@@ -234,9 +234,20 @@
     </div>
 </main>
 
+<div class="mobile-cart-bar" id="mobileCartBar">
+    <div class="min-w-0">
+        <p class="text-[10px] font-extrabold uppercase tracking-[0.12em] text-agri-700">Cart total</p>
+        <strong id="mobileCartTotal" class="block truncate text-lg font-extrabold text-[#064d2a]">₱0.00</strong>
+        <p id="mobileCartMeta" class="text-[11px] font-semibold text-slate-500">0 items</p>
+    </div>
+    <button type="button" id="mobileCartJump" class="btn btn-primary shrink-0 px-4">
+        View Cart
+    </button>
+</div>
+
 <div id="scannerModal"
-    class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-xl rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+    class="fixed inset-0 z-[75] hidden items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+    <div class="max-h-[min(92dvh,100%)] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
         <div class="flex items-start justify-between gap-3">
             <div>
                 <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-agri-500">Barcode Scanner</p>
@@ -279,7 +290,7 @@
         </div>
 
         <div id="scannerViewport" class="mt-4 overflow-hidden rounded-xl border-2 border-slate-200 bg-slate-900 transition">
-            <div id="barcodeReader" class="min-h-[280px]"></div>
+            <div id="barcodeReader" class="min-h-[200px] max-h-[50dvh] sm:min-h-[280px] sm:max-h-none"></div>
         </div>
 
         <div id="scannerAlert" class="mt-3 hidden rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-red-800" role="alert">
@@ -303,8 +314,8 @@
     </div>
 </div>
 
-<div id="successModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
+<div id="successModal" class="fixed inset-0 z-[80] hidden items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+    <div class="max-h-[min(92dvh,100%)] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-6 text-center shadow-2xl sm:rounded-2xl sm:p-8">
         <span class="mx-auto grid h-20 w-20 place-items-center rounded-full bg-green-50 text-green-600">
             <i data-lucide="circle-check" class="h-11 w-11"></i>
         </span>
@@ -381,6 +392,10 @@
         cartCount: document.getElementById('cartCount'),
         totalItems: document.getElementById('totalItems'),
         totalAmount: document.getElementById('totalAmount'),
+        mobileCartTotal: document.getElementById('mobileCartTotal'),
+        mobileCartMeta: document.getElementById('mobileCartMeta'),
+        mobileCartJump: document.getElementById('mobileCartJump'),
+        posCart: document.getElementById('posCart'),
         cashTendered: document.getElementById('cashTendered'),
         changeAmount: document.getElementById('changeAmount'),
         cashWarning: document.getElementById('cashWarning'),
@@ -536,6 +551,8 @@
         ui.cartCount.textContent = itemCount;
         ui.totalItems.textContent = itemCount + (itemCount === 1 ? ' item' : ' items');
         ui.totalAmount.textContent = pesoFormatter.format(total);
+        if (ui.mobileCartTotal) ui.mobileCartTotal.textContent = pesoFormatter.format(total);
+        if (ui.mobileCartMeta) ui.mobileCartMeta.textContent = itemCount + (itemCount === 1 ? ' item' : ' items');
         ui.cartItems.innerHTML = '';
 
         if (cart.length === 0) {
@@ -551,7 +568,7 @@
         cart.forEach(function (product) {
             const productTotal = product.price * product.quantity;
             const article = document.createElement('article');
-            article.className = 'p-5';
+            article.className = 'p-4 sm:p-5';
             article.innerHTML = `
                 <div class="flex items-start gap-4">
                     <div class="min-w-0 flex-1">
@@ -560,19 +577,19 @@
                         ${product.lowStock ? `<span class="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Low stock · ${product.stock} left</span>` : ''}
                     </div>
                     <button type="button" data-remove-id="${product.product_id}"
-                        class="remove-product grid h-8 w-8 flex-none place-items-center rounded-full bg-slate-50 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+                        class="remove-product grid h-11 w-11 flex-none place-items-center rounded-full bg-slate-50 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
                         <i data-lucide="x" class="h-4 w-4"></i>
                     </button>
                 </div>
                 <div class="mt-4 flex items-end justify-between gap-4">
-                    <div class="flex h-10 items-center overflow-hidden rounded-lg border border-slate-300">
+                    <div class="flex h-11 items-center overflow-hidden rounded-lg border border-slate-300">
                         <button type="button" data-decrease-id="${product.product_id}"
-                            class="decrease-quantity grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100">
+                            class="decrease-quantity grid h-full w-11 place-items-center text-slate-600 transition hover:bg-slate-100">
                             <i data-lucide="minus" class="h-4 w-4"></i>
                         </button>
                         <span class="grid h-full min-w-11 place-items-center border-x border-slate-300 px-3 text-sm font-extrabold text-slate-800">${product.quantity}</span>
                         <button type="button" data-increase-id="${product.product_id}"
-                            class="increase-quantity grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100">
+                            class="increase-quantity grid h-full w-11 place-items-center text-slate-600 transition hover:bg-slate-100">
                             <i data-lucide="plus" class="h-4 w-4"></i>
                         </button>
                     </div>
@@ -1657,6 +1674,10 @@
         if (document.hidden) {
             stopCameraScanner();
         }
+    });
+
+    ui.mobileCartJump?.addEventListener('click', function () {
+        ui.posCart?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     ui.clearCartButton.addEventListener('click', async function () {

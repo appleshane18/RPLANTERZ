@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>@yield('title', 'Owner') | RPLANTERZ</title>
     @include('partials.head-assets')
     <style>
-        body { min-width: 320px; }
+        body { min-width: 0; }
         .sidebar-scrollbar::-webkit-scrollbar { width: 5px; }
         .sidebar-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 999px; }
         @media print {
@@ -88,11 +88,11 @@
     </aside>
 
     <div class="min-h-screen lg:ml-[280px]">
-        <header class="sticky top-0 z-30 flex min-h-[84px] items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-            <button id="openSidebar" type="button" class="mr-3 grid h-10 w-10 place-items-center rounded-lg border border-slate-200 lg:hidden"><i data-lucide="menu" class="h-5 w-5"></i></button>
-            <div class="min-w-0">
-                <h1 class="truncate text-xl font-extrabold text-slate-900 sm:text-2xl">@yield('heading')</h1>
-                <p class="mt-1 text-xs text-slate-500 sm:text-sm">@yield('subheading')</p>
+        <header class="app-header-safe sticky top-0 z-30 flex min-h-[84px] items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+            <button id="openSidebar" type="button" class="mr-3 grid h-11 w-11 place-items-center rounded-lg border border-slate-200 lg:hidden"><i data-lucide="menu" class="h-5 w-5"></i></button>
+            <div class="min-w-0 flex-1">
+                <h1 class="truncate text-lg font-extrabold text-slate-900 sm:text-2xl">@yield('heading')</h1>
+                <p class="mt-1 hidden truncate text-xs text-slate-500 sm:block sm:text-sm">@yield('subheading')</p>
             </div>
             <div class="ml-auto flex items-center gap-2 sm:gap-3">
                 <span class="hidden items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700 sm:flex">
@@ -102,6 +102,7 @@
                     'displayName' => $displayName,
                     'initials' => $initials,
                     'roleLabel' => 'Owner',
+                    'mode' => 'confirm',
                 ])
             </div>
         </header>
@@ -117,15 +118,31 @@
     </div>
 </div>
 
+@include('partials.logout-modal', [
+    'logoutTitle' => 'Log out of Owner Console?',
+    'logoutMessage' => 'You will be signed out of RPLANTERZ on this device.',
+    'logoutConfirm' => 'Log Out',
+    'logoutCancel' => 'Stay',
+])
 <script src="{{ asset('js/user-menu.js') }}"></script>
 <script src="{{ asset('js/document-export.js') }}"></script>
 @include('partials.foot-assets')
 <script>
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebarBackdrop');
-    document.getElementById('openSidebar')?.addEventListener('click', () => { sidebar.classList.remove('-translate-x-full'); backdrop.classList.remove('hidden'); });
-    document.getElementById('closeSidebar')?.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); });
-    backdrop?.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); });
+    function showSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+    function hideSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+    document.getElementById('openSidebar')?.addEventListener('click', showSidebar);
+    document.getElementById('closeSidebar')?.addEventListener('click', hideSidebar);
+    backdrop?.addEventListener('click', hideSidebar);
 </script>
 @stack('scripts')
 </body>

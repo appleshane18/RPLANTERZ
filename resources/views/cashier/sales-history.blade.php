@@ -18,7 +18,7 @@
             <p class="mt-1 text-xs text-slate-500">Includes server sales plus temporarily stored offline sales from this device.</p>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="table-scroll-hint overflow-x-auto">
             <table class="w-full min-w-[900px] text-left text-sm">
                 <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     <tr>

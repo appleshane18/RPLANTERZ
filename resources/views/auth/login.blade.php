@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <title>RPLANTERZ Login</title>
     @include('partials.head-assets')
@@ -17,7 +17,10 @@
         }
 
         body {
-            min-width: 320px;
+            min-width: 0;
+            overflow-x: clip;
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
         }
 
         .role-text {
@@ -198,7 +201,7 @@
 
             <!-- Back to Home -->
             <a href="{{ route('landing') }}"
-                class="ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-lg font-semibold text-slate-700 transition hover:bg-white">
+                class="ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white sm:text-lg">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                     stroke-linecap="round" stroke-linejoin="round">
                     <path d="M19 12H5"></path>
@@ -208,13 +211,13 @@
                 Back to Home
             </a>
 
-            <div class="m-auto w-full max-w-[560px] py-8">
+            <div class="m-auto w-full max-w-[560px] py-6 sm:py-8">
 
                 <!-- Login Card -->
-                <div class="rounded-3xl border border-white bg-white/95 p-6 shadow-card backdrop-blur sm:p-10">
+                <div class="rounded-3xl border border-white bg-white/95 p-5 shadow-card backdrop-blur sm:p-10">
 
                     <!-- Mobile Logo -->
-                    <div class="mb-7 flex items-center justify-center gap-2 lg:hidden">
+                    <div class="mb-5 flex items-center justify-center gap-2 sm:mb-7 lg:hidden">
                         <svg class="h-8 w-8 text-[#167538]" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20 4C12 4 6 8 6 14c0 3 2 5 5 5 6 0 9-7 9-15Z"></path>
@@ -227,24 +230,24 @@
                     </div>
 
                     <!-- Role Icon -->
-                    <div class="role-background role-text mx-auto grid h-24 w-24 place-items-center rounded-full">
-                        <svg id="roleIcon" class="h-12 w-12" viewBox="0 0 24 24" fill="none"
+                    <div class="role-background role-text mx-auto grid h-16 w-16 place-items-center rounded-full sm:h-24 sm:w-24">
+                        <svg id="roleIcon" class="h-8 w-8 sm:h-12 sm:w-12" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                             stroke-linejoin="round"></svg>
                     </div>
 
                     <!-- Login Heading -->
-                    <div class="mt-5 text-center">
+                    <div class="mt-4 text-center sm:mt-5">
                         <span id="roleBadge"
-                            class="role-background role-text inline-flex rounded-full px-3 py-1 text-lg font-bold">
+                            class="role-background role-text inline-flex rounded-full px-3 py-1 text-xs font-bold sm:text-lg">
                             OWNER ACCESS
                         </span>
 
-                        <h2 id="roleTitle" class="mt-3 text-3xl font-extrabold text-slate-900">
+                        <h2 id="roleTitle" class="mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">
                             Owner Login
                         </h2>
 
-                        <p id="roleSubtitle" class="mt-2 text-lg leading-6 text-slate-500">
+                        <p id="roleSubtitle" class="mt-2 text-sm leading-6 text-slate-500 sm:text-lg">
                             Sign in to manage the entire system.
                         </p>
                     </div>
@@ -255,7 +258,7 @@
 
                     <!-- Error Alert -->
                     <div id="errorAlert"
-                        class="mt-7 {{ $hasServerErrors ? 'flex' : 'hidden' }} items-center gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-4 text-lg font-semibold text-red-700"
+                        class="mt-7 {{ $hasServerErrors ? 'flex' : 'hidden' }} items-center gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 sm:py-4 sm:text-lg"
                         role="alert">
                         <svg class="h-6 w-6 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -279,7 +282,7 @@
                     </div>
 
                     @if (session('status'))
-                        <div class="mt-6 flex items-center gap-3 rounded-xl border border-green-300 bg-green-50 px-4 py-4 text-lg font-semibold text-green-700"
+                        <div class="mt-6 flex items-center gap-3 rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700 sm:py-4 sm:text-lg"
                             role="status">
                             <svg class="h-6 w-6 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -296,11 +299,11 @@
                         @csrf
 
                         <input id="roleInput" name="role" type="hidden"
-                            value="{{ old('role', request('role', request('portal', 'owner'))) }}" />
+                            value="{{ old('role', $portal ?? request('role', request('portal', 'employee'))) }}" />
 
                         <!-- Email -->
                         <div>
-                            <label for="email" class="mb-2 block text-lg font-bold text-slate-800">
+                            <label for="email" class="mb-2 block text-sm font-bold text-slate-800 sm:text-lg">
                                 Email Address
                             </label>
 
@@ -314,14 +317,14 @@
 
                                 <input id="email" name="email" type="email" value="{{ old('email') }}"
                                     autocomplete="email" placeholder="Enter your email address"
-                                    class="role-input h-12 w-full rounded-xl border border-slate-300 bg-white pl-12 pr-4 text-lg outline-none transition placeholder:text-slate-400"
+                                    class="role-input h-12 w-full rounded-xl border border-slate-300 bg-white pl-12 pr-4 text-base outline-none transition placeholder:text-slate-400 sm:text-lg"
                                     required />
                             </div>
                         </div>
 
                         <!-- Password -->
                         <div class="mt-5">
-                            <label for="password" class="mb-2 block text-lg font-bold text-slate-800">
+                            <label for="password" class="mb-2 block text-sm font-bold text-slate-800 sm:text-lg">
                                 Password
                             </label>
 
@@ -335,7 +338,7 @@
 
                                 <input id="password" name="password" type="password"
                                     autocomplete="current-password" placeholder="Enter your password"
-                                    class="role-input h-12 w-full rounded-xl border border-slate-300 bg-white pl-12 pr-12 text-lg outline-none transition placeholder:text-slate-400"
+                                    class="role-input h-12 w-full rounded-xl border border-slate-300 bg-white pl-12 pr-12 text-base outline-none transition placeholder:text-slate-400 sm:text-lg"
                                     required />
 
                                 <button id="passwordToggle" type="button"
@@ -351,8 +354,8 @@
                         </div>
 
                         <!-- Remember -->
-                        <div class="mt-5 flex items-center justify-between gap-4">
-                            <label class="flex cursor-pointer items-center gap-3 text-lg text-slate-700">
+                        <div class="mt-5 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                            <label class="flex cursor-pointer items-center gap-3 text-sm text-slate-700 sm:text-lg">
                                 <input type="checkbox" name="remember" value="1"
                                     {{ old('remember') ? 'checked' : '' }}
                                     class="role-checkbox h-5 w-5 rounded border-slate-300" />
@@ -360,14 +363,14 @@
                                 Remember me
                             </label>
 
-                            <span class="text-lg text-slate-400">
+                            <span class="max-w-full text-left text-xs text-slate-400 sm:text-right sm:text-sm">
                                 Contact Owner for password reset
                             </span>
                         </div>
 
                         <!-- Submit Button -->
                         <button id="loginButton" type="submit"
-                            class="role-button mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-lg font-bold text-white shadow-lg transition">
+                            class="role-button mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-bold text-white shadow-lg transition sm:text-lg">
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="5" y="10" width="14" height="11" rx="2"></rect>
@@ -480,10 +483,10 @@
             urlParameters.get("role") ||
             urlParameters.get("portal") ||
             document.getElementById("roleInput").value ||
-            "owner"
+            "employee"
         ).toLowerCase();
 
-        const selectedRole = roleConfigurations[initialRole] ? initialRole : "owner";
+        const selectedRole = roleConfigurations[initialRole] ? initialRole : "employee";
         const role = roleConfigurations[selectedRole];
 
         document.documentElement.style.setProperty("--accent", role.accent);

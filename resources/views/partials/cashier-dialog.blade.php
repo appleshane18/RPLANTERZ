@@ -1,9 +1,9 @@
 {{-- Shared cashier confirm / alert pop-up --}}
 <div id="cashierDialog"
-    class="fixed inset-0 z-[95] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+    class="fixed inset-0 z-[95] hidden items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     role="dialog" aria-modal="true" aria-labelledby="cashierDialogTitle" aria-hidden="true">
-    <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div class="border-b border-slate-100 px-6 py-5">
+    <div class="max-h-[min(90dvh,100%)] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+        <div class="border-b border-slate-100 px-5 py-5 sm:px-6">
             <div class="flex items-start gap-3">
                 <span id="cashierDialogIcon"
                     class="grid h-11 w-11 flex-none place-items-center rounded-full bg-agri-50 text-agri-700">
@@ -15,12 +15,12 @@
                 </div>
             </div>
         </div>
-        <div id="cashierDialogDetails" class="hidden border-b border-slate-100 bg-slate-50 px-6 py-4 text-sm text-slate-700"></div>
-        <div class="flex flex-col-reverse gap-3 px-6 py-5 sm:flex-row sm:justify-end">
-            <button id="cashierDialogCancel" type="button" class="btn btn-ghost min-w-[7.5rem]">
+        <div id="cashierDialogDetails" class="hidden border-b border-slate-100 bg-slate-50 px-5 py-4 text-sm text-slate-700 sm:px-6"></div>
+        <div class="flex flex-col-reverse gap-3 px-5 py-5 safe-pb sm:flex-row sm:justify-end sm:px-6">
+            <button id="cashierDialogCancel" type="button" class="btn btn-ghost w-full sm:min-w-[7.5rem] sm:w-auto">
                 Cancel
             </button>
-            <button id="cashierDialogConfirm" type="button" class="btn btn-primary min-w-[7.5rem]">
+            <button id="cashierDialogConfirm" type="button" class="btn btn-primary w-full sm:min-w-[7.5rem] sm:w-auto">
                 Confirm
             </button>
         </div>

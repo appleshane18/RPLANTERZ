@@ -11,7 +11,15 @@ class AuthController extends Controller
 {
     public function showLogin(Request $request)
     {
-        $portal = $request->query('portal', 'employee'); // owner | employee
+        $portal = strtolower((string) $request->query(
+            'role',
+            $request->query('portal', 'employee')
+        )); // owner | employee | cashier | checker
+
+        if (! in_array($portal, ['owner', 'employee', 'cashier', 'checker'], true)) {
+            $portal = 'employee';
+        }
+
         return view('auth.login', compact('portal'));
     }
 
@@ -82,16 +90,20 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        $loginRole = $this->loginPortalForRole($user->role);
+
         return redirect()
-            ->route('login', ['portal' => 'employee'])
+            ->route('login', ['role' => $loginRole])
             ->with('status', 'Password updated successfully. Please log in with your new password.');
     }
 
     public function logout(Request $request)
     {
+        $loginRole = $this->loginPortalForRole(Auth::user()?->role);
+
         $this->endSession($request);
 
-        return redirect()->route('landing');
+        return redirect()->route('login', ['role' => $loginRole]);
     }
 
     public function customerLogout(Request $request)
@@ -105,7 +117,12 @@ class AuthController extends Controller
     {
         $user = Auth::user();
         if ($user) {
-            ActivityLogger::log('Logged out of system', 'Authentication', $user->user_id, $user->branch_id);
+            try {
+                ActivityLogger::log('Logged out of system', 'Authentication', $user->user_id, $user->branch_id);
+            } catch (\Throwable $e) {
+                // Never block logout if activity logging fails.
+                report($e);
+            }
         }
 
         Auth::logout();
@@ -113,13 +130,22 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
     }
 
-    protected function redirectByRole(string $role)
+    protected function redirectByRole(?string $role)
     {
-        return match ($role) {
+        return match (strtolower((string) $role)) {
             'owner' => redirect()->route('owner.dashboard'),
             'cashier' => redirect()->route('cashier.pos'),
             'checker' => redirect()->route('checker.inventory'),
-            default => redirect()->route('landing'),
+            default => redirect()->route('login', ['role' => 'employee']),
+        };
+    }
+
+    protected function loginPortalForRole(?string $role): string
+    {
+        return match (strtolower((string) $role)) {
+            'owner' => 'owner',
+            'cashier', 'checker' => 'employee',
+            default => 'employee',
         };
     }
 }

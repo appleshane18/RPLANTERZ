@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>@yield('title', 'Cashier') | RPLANTERZ</title>
     @include('partials.head-assets')
     <style>
-        body { min-width: 320px; }
+        body { min-width: 0; }
         .sidebar-scrollbar::-webkit-scrollbar { width: 5px; }
         .sidebar-scrollbar::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, 0.2);
@@ -122,14 +122,14 @@
 
     <div class="min-h-screen lg:ml-[270px]">
         <header
-            class="sticky top-0 z-30 flex min-h-[84px] items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+            class="app-header-safe sticky top-0 z-30 flex min-h-[84px] items-center border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
             <button id="openSidebar" type="button" aria-label="Open sidebar"
-                class="mr-3 grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-700 lg:hidden">
+                class="mr-3 grid h-11 w-11 flex-none place-items-center rounded-lg border border-slate-200 text-slate-700 lg:hidden">
                 <i data-lucide="menu" class="h-5 w-5"></i>
             </button>
-            <div>
-                <h1 class="text-xl font-extrabold text-slate-900 sm:text-2xl">@yield('heading')</h1>
-                <p class="mt-1 text-xs text-slate-500 sm:text-sm">@yield('subheading')</p>
+            <div class="min-w-0 flex-1">
+                <h1 class="truncate text-lg font-extrabold text-slate-900 sm:text-2xl">@yield('heading')</h1>
+                <p class="mt-1 hidden truncate text-xs text-slate-500 sm:block sm:text-sm">@yield('subheading')</p>
             </div>
             <div class="ml-auto flex items-center gap-2 sm:gap-3">
                 <span class="hidden rounded-full bg-agri-50 px-4 py-2 text-xs font-bold text-agri-700 md:block">
@@ -173,30 +173,12 @@
     </div>
 </div>
 
-<div id="cashierLogoutModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-    <section role="dialog" aria-modal="true" class="w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
-        <span class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-amber-50 text-amber-600">
-            <i data-lucide="receipt" class="h-8 w-8"></i>
-        </span>
-        <h2 class="mt-5 text-2xl font-extrabold text-slate-900">Clocking out already?</h2>
-        <p class="mt-3 text-sm leading-6 text-slate-600">
-            Wrap up your sales and make sure pending transactions are saved before you leave the counter.
-        </p>
-        <div class="mt-6 grid gap-3 sm:grid-cols-2">
-            <button id="cancelCashierLogout" type="button"
-                class="h-11 rounded-xl border border-slate-300 text-sm font-bold text-slate-700">
-                Back
-            </button>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="h-11 w-full rounded-xl bg-amber-600 text-sm font-bold text-white hover:bg-amber-700">
-                    End my shift
-                </button>
-            </form>
-        </div>
-    </section>
-</div>
-
+@include('partials.logout-modal', [
+    'logoutTitle' => 'Clocking out already?',
+    'logoutMessage' => 'Wrap up your sales and make sure pending transactions are saved before you leave the counter.',
+    'logoutConfirm' => 'End my shift',
+    'logoutCancel' => 'Back',
+])
 @include('partials.cashier-dialog')
 <script src="{{ asset('js/user-menu.js') }}"></script>
 <script src="{{ asset('js/document-export.js') }}"></script>
@@ -218,8 +200,6 @@
         const sidebarBackdrop = document.getElementById('sidebarBackdrop');
         const openSidebar = document.getElementById('openSidebar');
         const closeSidebar = document.getElementById('closeSidebar');
-        const logoutModal = document.getElementById('cashierLogoutModal');
-
         function showSidebar() {
             sidebar.classList.remove('-translate-x-full');
             sidebarBackdrop.classList.remove('hidden');
@@ -235,17 +215,6 @@
         openSidebar?.addEventListener('click', showSidebar);
         closeSidebar?.addEventListener('click', hideSidebar);
         sidebarBackdrop?.addEventListener('click', hideSidebar);
-
-        document.querySelector('[data-user-logout-confirm]')?.addEventListener('click', function () {
-            document.querySelectorAll('.user-menu.is-open').forEach((menu) => menu.classList.remove('is-open'));
-            logoutModal.classList.remove('hidden');
-            logoutModal.classList.add('flex');
-        });
-
-        document.getElementById('cancelCashierLogout')?.addEventListener('click', function () {
-            logoutModal.classList.add('hidden');
-            logoutModal.classList.remove('flex');
-        });
 
         async function refreshPendingCount() {
             if (typeof getPendingSales !== 'function') return;

@@ -47,7 +47,7 @@
             <h2 class="text-lg font-extrabold text-slate-900">Sales for {{ \Illuminate\Support\Carbon::parse($date)->format('M d, Y') }}</h2>
             <p class="mt-1 text-xs text-slate-500">Server totals above. Local pending offline sales for today are listed separately below when present.</p>
         </div>
-        <div class="overflow-x-auto">
+        <div class="table-scroll-hint overflow-x-auto">
             <table class="w-full min-w-[700px] text-left text-sm">
                 <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     <tr>
