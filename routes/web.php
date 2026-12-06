@@ -90,6 +90,11 @@ Route::middleware('auth')->group(function () {
             Route::post('/receivables/{receivable}/payments', [ReceivableController::class, 'storePayment'])->name('receivables.payments.store');
 
             Route::get('/products', [OwnerProductController::class, 'index'])->name('products.index');
+            Route::get('/products/create', [OwnerProductController::class, 'create'])->name('products.create');
+            Route::post('/products', [OwnerProductController::class, 'store'])->name('products.store');
+            Route::get('/products/barcode-check', [OwnerProductController::class, 'checkBarcode'])->name('products.barcode-check');
+            Route::get('/products/{product}/edit', [OwnerProductController::class, 'edit'])->name('products.edit');
+            Route::put('/products/{product}', [OwnerProductController::class, 'update'])->name('products.update');
             Route::get('/inventory', [OwnerInventoryController::class, 'index'])->name('inventory.index');
             Route::get('/transfers', [OwnerTransferController::class, 'index'])->name('transfers.index');
 

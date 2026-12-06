@@ -16,11 +16,22 @@ use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
-    public function upsertProduct(User $checker, array $payload): Product
+    public function upsertProduct(User $user, array $payload): Product
     {
-        $this->assertBranch($checker);
+        $branchId = (int) ($payload['branch_id'] ?? $user->branch_id ?? 0);
+        if ($branchId <= 0) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'Select a branch for inventory.',
+            ]);
+        }
 
-        return DB::transaction(function () use ($checker, $payload) {
+        if (! Branch::query()->whereKey($branchId)->exists()) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'Selected branch was not found.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($user, $payload, $branchId) {
             $cost = round((float) ($payload['cost_price'] ?? 0), 2);
             $method = $payload['pricing_method'] ?? 'markup';
             $markup = round((float) ($payload['markup_percentage'] ?? 0), 2);
@@ -55,7 +66,7 @@ class InventoryService
                 $product = Product::create($attributes);
             }
 
-            $inventory = $this->lockInventory((int) $product->product_id, (int) $checker->branch_id, true);
+            $inventory = $this->lockInventory((int) $product->product_id, $branchId, true);
             $reorder = (int) ($payload['reorder_level'] ?? $inventory->reorder_level ?? 10);
             $inventory->reorder_level = max($reorder, 0);
 
@@ -64,7 +75,7 @@ class InventoryService
                 $inventory->quantity = (int) $inventory->quantity + $initialQty;
                 ProductBatch::create([
                     'product_id' => $product->product_id,
-                    'branch_id' => $checker->branch_id,
+                    'branch_id' => $branchId,
                     'batch_name' => 'OPEN-'.$product->product_id.'-'.now()->format('Ymd'),
                     'supplier_name' => 'Opening Stock',
                     'quantity_received' => $initialQty,
@@ -79,7 +90,7 @@ class InventoryService
             $inventory->save();
 
             $this->log(
-                $checker,
+                $user,
                 (empty($payload['product_id']) ? 'Created' : 'Updated').' product '.$product->name,
                 'products'
             );
