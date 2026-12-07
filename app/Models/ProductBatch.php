@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ProductBatch extends Model
 {
@@ -23,6 +24,7 @@ class ProductBatch extends Model
         'branch_id',
         'batch_name',
         'supplier_name',
+        'payment_method',
         'quantity_received',
         'quantity_remaining',
         'unit_cost',
@@ -44,5 +46,10 @@ class ProductBatch extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function journalEntry(): HasOne
+    {
+        return $this->hasOne(JournalEntry::class, 'batch_id');
     }
 }

@@ -61,6 +61,7 @@ class PurchaseController extends Controller
             'product_id' => ['required', 'integer', 'exists:products,product_id'],
             'supplier_name' => ['required', 'string', 'max:150'],
             'batch_name' => ['nullable', 'string', 'max:100'],
+            'payment_method' => ['required', 'in:cash,credit'],
             'quantity' => ['required', 'integer', 'min:1'],
             'unit_cost' => ['required', 'numeric', 'min:0'],
             'date_received' => ['required', 'date'],
@@ -69,10 +70,14 @@ class PurchaseController extends Controller
             'new_selling_price' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $this->inventoryService->receivePurchase($request->user(), $data);
+        $batch = $this->inventoryService->receivePurchase($request->user(), $data);
+        $payLabel = strtolower((string) $batch->payment_method) === 'credit' ? 'Accounts Payable' : 'Cash';
 
         return redirect()
             ->route('checker.purchases.index')
-            ->with('success', 'Purchase saved and FIFO batch created.');
+            ->with(
+                'success',
+                'Purchase saved, FIFO batch created, and journal posted (Inventory / '.$payLabel.').'
+            );
     }
 }

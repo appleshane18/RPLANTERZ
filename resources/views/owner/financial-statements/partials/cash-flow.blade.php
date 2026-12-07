@@ -26,6 +26,10 @@
                 <td class="px-4 py-3 pl-8 text-slate-700">{{ $cashFlow['delta_inventory'] >= 0 ? 'Less' : 'Add' }}: {{ $cashFlow['delta_inventory'] >= 0 ? 'Increase' : 'Decrease' }} in inventory</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ number_format(-1 * $cashFlow['delta_inventory'], 2) }}</td>
             </tr>
+            <tr>
+                <td class="px-4 py-3 pl-8 text-slate-700">{{ ($cashFlow['delta_ap'] ?? 0) >= 0 ? 'Add' : 'Less' }}: {{ ($cashFlow['delta_ap'] ?? 0) >= 0 ? 'Increase' : 'Decrease' }} in accounts payable</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ number_format($cashFlow['delta_ap'] ?? 0, 2) }}</td>
+            </tr>
             <tr class="font-bold">
                 <td class="px-4 py-3 text-slate-900">Net cash from operating activities</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ number_format($cashFlow['operating'], 2) }}</td>

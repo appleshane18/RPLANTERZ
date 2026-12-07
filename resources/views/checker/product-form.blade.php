@@ -366,9 +366,14 @@
             clearTimeout(noBarcodeTimer);
             noBarcodeTimer = null;
         }
-        if (!scanner) return;
-        try { await scanner.stop(); await scanner.clear(); } catch (e) {}
+        if (!scanner) {
+            if (reader) reader.innerHTML = '';
+            return;
+        }
+        try { await scanner.stop(); } catch (e) {}
+        try { await scanner.clear(); } catch (e) {}
         scanner = null;
+        if (reader) reader.innerHTML = '';
     }
 
     function watchNoBarcode() {
@@ -400,12 +405,41 @@
         return window.__html5QrLoading;
     }
 
+    async function resolveCameraConfig() {
+        try {
+            const warm = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: { facingMode: { ideal: 'environment' } },
+            });
+            warm.getTracks().forEach(function (track) { track.stop(); });
+        } catch (e) {}
+
+        try {
+            const cameras = await Html5Qrcode.getCameras();
+            const back = cameras.find(function (camera) {
+                return /back|rear|environment/i.test(camera.label || '');
+            });
+            if (back?.id) return back.id;
+            if (cameras[0]?.id) return cameras[0].id;
+        } catch (e) {}
+
+        return { facingMode: 'environment' };
+    }
+
     document.getElementById('openProductScanner')?.addEventListener('click', async function () {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         clearAlert();
         status.className = 'mt-3 text-sm text-slate-500';
         status.textContent = 'Starting camera...';
+
+        if (!window.isSecureContext) {
+            showAlert('Camera needs HTTPS. Open the Cloudflare https:// link from bin\\start-https.bat.');
+            status.textContent = 'HTTPS required for camera.';
+            status.className = 'mt-3 text-sm font-semibold text-red-600';
+            return;
+        }
+
         try {
             await loadScannerLibrary();
         } catch (error) {
@@ -420,46 +454,64 @@
             status.className = 'mt-3 text-sm font-semibold text-red-600';
             return;
         }
-        scanner = new Html5Qrcode('productBarcodeReader');
-        try {
-            await scanner.start(
-                { facingMode: 'environment' },
-                { fps: 10, qrbox: { width: 250, height: 120 } },
-                async function (decoded) {
-                    if (checkingBarcode) return;
-                    checkingBarcode = true;
-                    lastSeenAt = Date.now();
-                    clearAlert();
-                    status.textContent = 'Captured: ' + decoded + '. Checking if already registered...';
-                    try {
-                        const available = await checkBarcodeAvailability(decoded);
-                        if (!available) {
-                            showAlert('This barcode is already registered. You cannot reuse it for a new product.');
-                            status.textContent = 'Duplicate barcode — pick another code.';
-                            status.className = 'mt-3 text-sm font-semibold text-red-600';
-                            checkingBarcode = false;
-                            return;
-                        }
-                        barcodeInput.value = decoded;
-                        status.textContent = 'Barcode ready: ' + decoded;
-                        status.className = 'mt-3 text-sm font-semibold text-agri-700';
-                        await stopScanner();
-                        modal.classList.add('hidden');
-                        modal.classList.remove('flex');
-                    } catch (e) {
-                        showAlert('Could not verify barcode. Try again.');
-                        status.className = 'mt-3 text-sm font-semibold text-red-600';
-                    } finally {
-                        checkingBarcode = false;
-                    }
-                },
-                function () {}
-            );
+
+        await stopScanner();
+        const cameraConfig = await resolveCameraConfig();
+        const candidates = [cameraConfig, { facingMode: 'environment' }, { facingMode: 'user' }];
+        const onDecoded = async function (decoded) {
+            if (checkingBarcode) return;
+            checkingBarcode = true;
             lastSeenAt = Date.now();
-            watchNoBarcode();
-            status.textContent = 'Point camera at the barcode.';
-        } catch (error) {
-            showAlert('Unable to start camera. Check browser permissions.');
+            clearAlert();
+            status.textContent = 'Captured: ' + decoded + '. Checking if already registered...';
+            try {
+                const available = await checkBarcodeAvailability(decoded);
+                if (!available) {
+                    showAlert('This barcode is already registered. You cannot reuse it for a new product.');
+                    status.textContent = 'Duplicate barcode — pick another code.';
+                    status.className = 'mt-3 text-sm font-semibold text-red-600';
+                    checkingBarcode = false;
+                    return;
+                }
+                barcodeInput.value = decoded;
+                status.textContent = 'Barcode ready: ' + decoded;
+                status.className = 'mt-3 text-sm font-semibold text-agri-700';
+                await stopScanner();
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            } catch (e) {
+                showAlert('Could not verify barcode. Try again.');
+                status.className = 'mt-3 text-sm font-semibold text-red-600';
+            } finally {
+                checkingBarcode = false;
+            }
+        };
+
+        let started = false;
+        for (let i = 0; i < candidates.length; i++) {
+            await stopScanner();
+            scanner = new Html5Qrcode('productBarcodeReader');
+            try {
+                await scanner.start(
+                    candidates[i],
+                    { fps: 10, qrbox: { width: 250, height: 120 } },
+                    onDecoded,
+                    function () {}
+                );
+                started = true;
+                lastSeenAt = Date.now();
+                watchNoBarcode();
+                status.textContent = 'Point camera at the barcode.';
+                status.className = 'mt-3 text-sm font-semibold text-agri-700';
+                break;
+            } catch (error) {
+                started = false;
+            }
+        }
+
+        if (!started) {
+            await stopScanner();
+            showAlert('Unable to start camera. Allow permission and use the HTTPS link.');
             status.textContent = 'Unable to start camera. Check permissions.';
             status.className = 'mt-3 text-sm font-semibold text-red-600';
         }

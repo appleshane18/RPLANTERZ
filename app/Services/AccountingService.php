@@ -10,6 +10,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\Loan;
 use App\Models\LoanPayment;
+use App\Models\ProductBatch;
 use App\Models\ReceivablePayment;
 use App\Models\Refund;
 use App\Models\SalesTransaction;
@@ -62,6 +63,31 @@ class AccountingService
         ], [
             [$expenseCode, $amount, 0],
             ['1010', 0, $amount],
+        ]);
+    }
+
+    public function postPurchase(ProductBatch $batch): ?JournalEntry
+    {
+        if (JournalEntry::query()->where('batch_id', $batch->batch_id)->exists()) {
+            return null;
+        }
+
+        $amount = round((float) $batch->unit_cost * (int) $batch->quantity_received, 2);
+        if ($amount <= 0) {
+            return null;
+        }
+
+        $isCredit = strtolower((string) ($batch->payment_method ?? 'cash')) === 'credit';
+        $creditAccount = $isCredit ? '2020' : '1010';
+        $payLabel = $isCredit ? 'on account' : 'cash';
+
+        return $this->createEntry([
+            'batch_id' => $batch->batch_id,
+            'entry_date' => optional($batch->date_received)->toDateString() ?? now()->toDateString(),
+            'description' => 'Supplier purchase '.$batch->batch_name.' ('.$payLabel.')',
+        ], [
+            ['1030', $amount, 0],
+            [$creditAccount, 0, $amount],
         ]);
     }
 

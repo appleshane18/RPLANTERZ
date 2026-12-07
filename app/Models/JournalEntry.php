@@ -21,6 +21,7 @@ class JournalEntry extends Model
         'loan_payment_id',
         'payment_id',
         'refund_id',
+        'batch_id',
         'entry_number',
         'entry_date',
         'description',
@@ -38,6 +39,11 @@ class JournalEntry extends Model
     public function expense(): BelongsTo
     {
         return $this->belongsTo(Expense::class, 'expense_id');
+    }
+
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(ProductBatch::class, 'batch_id');
     }
 
     public function lines(): HasMany

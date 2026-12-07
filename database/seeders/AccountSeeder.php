@@ -22,6 +22,7 @@ class AccountSeeder extends Seeder
 
             // Liabilities
             ['account_code' => '2010', 'account_name' => 'Loans Payable', 'account_type' => 'Liability', 'normal_balance' => 'Credit'],
+            ['account_code' => '2020', 'account_name' => 'Accounts Payable', 'account_type' => 'Liability', 'normal_balance' => 'Credit'],
 
             // Equity
             ['account_code' => '3010', 'account_name' => 'Owner\'s Capital', 'account_type' => 'Equity', 'normal_balance' => 'Credit'],

@@ -929,6 +929,11 @@
         return (backCamera || cameras[0] || {}).id || null;
     }
 
+    function cameraSecureContextMessage() {
+        if (window.isSecureContext) return null;
+        return 'Camera needs HTTPS. Open the Cloudflare https:// link (bin\\start-https.bat), not http:// or a raw LAN IP.';
+    }
+
     function loadScannerLibrary() {
         if (typeof Html5Qrcode !== 'undefined') {
             return Promise.resolve(true);
@@ -947,7 +952,25 @@
         return window.__html5QrLoading;
     }
 
+    async function resetScannerInstance() {
+        if (!html5QrCode) return;
+        try { await html5QrCode.stop(); } catch (e) {}
+        try { await html5QrCode.clear(); } catch (e) {}
+        html5QrCode = null;
+        isScannerRunning = false;
+        const reader = document.getElementById('barcodeReader');
+        if (reader) reader.innerHTML = '';
+    }
+
     async function loadCameras() {
+        const insecure = cameraSecureContextMessage();
+        if (insecure) {
+            ui.cameraSelect.innerHTML = '<option value="">HTTPS required</option>';
+            showScannerAlert(insecure);
+            setScannerStatus(insecure, 'error');
+            return [];
+        }
+
         try {
             await loadScannerLibrary();
         } catch (error) {
@@ -961,6 +984,15 @@
         }
 
         try {
+            // Unlock labels on some mobile browsers before enumerating devices.
+            try {
+                const warm = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: { facingMode: { ideal: 'environment' } },
+                });
+                warm.getTracks().forEach(function (track) { track.stop(); });
+            } catch (e) {}
+
             const cameras = await Html5Qrcode.getCameras();
             ui.cameraSelect.innerHTML = '';
 
@@ -986,6 +1018,7 @@
             return cameras;
         } catch (error) {
             ui.cameraSelect.innerHTML = '<option value="">Camera permission needed</option>';
+            showScannerAlert('Allow camera access in the browser, then tap Start again.');
             setScannerStatus('Allow camera access to use the in-app scanner.', 'error');
             return [];
         }
@@ -1013,6 +1046,13 @@
     }
 
     async function startCameraScanner() {
+        const insecure = cameraSecureContextMessage();
+        if (insecure) {
+            showScannerAlert(insecure);
+            setScannerStatus(insecure, 'error');
+            return;
+        }
+
         try {
             await loadScannerLibrary();
         } catch (error) {
@@ -1025,16 +1065,11 @@
             return;
         }
 
-        if (!html5QrCode) {
-            html5QrCode = new Html5Qrcode('barcodeReader');
-        }
-
         if (isScannerRunning) {
             return;
         }
 
-        const cameraId = ui.cameraSelect.value;
-        if (!cameraId) {
+        if (!ui.cameraSelect.value) {
             const cameras = await loadCameras();
             if (!cameras.length) {
                 return;
@@ -1042,10 +1077,6 @@
         }
 
         const selectedCameraId = ui.cameraSelect.value || preferredCameraId(await Html5Qrcode.getCameras());
-        if (!selectedCameraId) {
-            setScannerStatus('Select a camera first.', 'error');
-            return;
-        }
 
         ui.startCameraButton.disabled = true;
         setScannerStatus('Starting camera...', null);
@@ -1086,25 +1117,18 @@
             // Frame-level misses are normal; idle timer shows the red warning.
         };
 
-        try {
-            await html5QrCode.start(
-                selectedCameraId,
-                scanConfig,
-                onScanSuccess,
-                onScanFailure
-            );
+        const cameraCandidates = [];
+        if (selectedCameraId) cameraCandidates.push(selectedCameraId);
+        cameraCandidates.push({ facingMode: 'environment' });
+        cameraCandidates.push({ facingMode: 'user' });
 
-            isScannerRunning = true;
-            ui.stopCameraButton.disabled = false;
-            clearScannerAlert();
-            lastBarcodeSeenAt = Date.now();
-            scheduleNoBarcodeWatch();
-            setScannerStatus('Scanning... point at a printed barcode or barcode photo on screen.', 'success');
-        } catch (firstError) {
+        let lastError = null;
+        for (let i = 0; i < cameraCandidates.length; i++) {
+            await resetScannerInstance();
+            html5QrCode = new Html5Qrcode('barcodeReader');
             try {
-                // Mobile fallback if device IDs are unstable.
                 await html5QrCode.start(
-                    { facingMode: 'environment' },
+                    cameraCandidates[i],
                     scanConfig,
                     onScanSuccess,
                     onScanFailure
@@ -1115,19 +1139,26 @@
                 clearScannerAlert();
                 lastBarcodeSeenAt = Date.now();
                 scheduleNoBarcodeWatch();
-                setScannerStatus('Scanning with rear camera... printed labels and photos supported.', 'success');
-            } catch (error) {
-                ui.startCameraButton.disabled = false;
-                ui.stopCameraButton.disabled = true;
-                showScannerAlert('Unable to start camera. Allow camera permission and try again.');
                 setScannerStatus(
-                    (error && error.message)
-                        || (firstError && firstError.message)
-                        || 'Unable to start camera. Check browser permissions.',
-                    'error'
+                    i === 0
+                        ? 'Scanning... point at a printed barcode or barcode photo on screen.'
+                        : 'Scanning with camera fallback... printed labels and photos supported.',
+                    'success'
                 );
+                return;
+            } catch (error) {
+                lastError = error;
             }
         }
+
+        await resetScannerInstance();
+        ui.startCameraButton.disabled = false;
+        ui.stopCameraButton.disabled = true;
+        showScannerAlert('Unable to start camera. Allow camera permission, use the HTTPS link, then try again.');
+        setScannerStatus(
+            (lastError && lastError.message) || 'Unable to start camera. Check browser permissions.',
+            'error'
+        );
     }
 
     async function scanBarcodeImage(file) {

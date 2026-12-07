@@ -47,6 +47,10 @@
                 <td class="px-4 py-3 font-extrabold text-slate-800" colspan="2">Liabilities</td>
             </tr>
             <tr>
+                <td class="px-4 py-3 pl-8 text-slate-700">Accounts payable</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ number_format($balance['accounts_payable'] ?? 0, 2) }}</td>
+            </tr>
+            <tr>
                 <td class="px-4 py-3 pl-8 text-slate-700">Loans payable</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ number_format($balance['loans_payable'], 2) }}</td>
             </tr>

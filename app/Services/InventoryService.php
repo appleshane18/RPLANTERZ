@@ -114,6 +114,7 @@ class InventoryService
                 'branch_id' => $branchId,
                 'batch_name' => $data['batch_name'],
                 'supplier_name' => $data['supplier_name'],
+                'payment_method' => $data['payment_method'],
                 'quantity_received' => $data['quantity'],
                 'quantity_remaining' => $data['quantity'],
                 'unit_cost' => $data['unit_cost'],
@@ -145,6 +146,8 @@ class InventoryService
 
                 $product->save();
             }
+
+            app(AccountingService::class)->postPurchase($batch);
 
             $this->log($checker, 'Received supplier purchase '.$batch->batch_name.' for '.$product->name, 'purchases');
             $this->notify($checker, 'purchase_received', "Stock received: {$product->name} (+{$data['quantity']}).");
@@ -404,14 +407,27 @@ class InventoryService
             $batchName = 'PO-'.now()->format('Ymd-His');
         }
 
+        $paymentMethod = strtolower(trim((string) ($payload['payment_method'] ?? 'cash')));
+        if (! in_array($paymentMethod, ['cash', 'credit'], true)) {
+            throw ValidationException::withMessages([
+                'payment_method' => 'Payment method must be cash or credit.',
+            ]);
+        }
+
+        $expiry = $payload['expiry_date'] ?? null;
+        if ($expiry === '') {
+            $expiry = null;
+        }
+
         return [
             'product_id' => $productId,
             'quantity' => $quantity,
             'unit_cost' => $unitCost,
             'supplier_name' => $supplier,
             'batch_name' => $batchName,
+            'payment_method' => $paymentMethod,
             'date_received' => $payload['date_received'] ?? now()->toDateString(),
-            'expiry_date' => $payload['expiry_date'] ?? null,
+            'expiry_date' => $expiry,
             'price_update_mode' => $payload['price_update_mode'] ?? 'keep',
             'new_selling_price' => isset($payload['new_selling_price'])
                 ? round((float) $payload['new_selling_price'], 2)

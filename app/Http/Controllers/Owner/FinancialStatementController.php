@@ -127,7 +127,8 @@ class FinancialStatementController extends Controller
         $totalAssets = round($cash + $ar + $inventory + $ppeNet, 2);
 
         $loansPayable = $bal($closingMap, '2010');
-        $totalLiabilities = round($loansPayable, 2);
+        $accountsPayable = $bal($closingMap, '2020');
+        $totalLiabilities = round($loansPayable + $accountsPayable, 2);
 
         $equityCapital = $bal($closingMap, '3010');
         $equityDrawings = $bal($closingMap, '3020');
@@ -153,7 +154,7 @@ class FinancialStatementController extends Controller
             - $bal($openingMap, '1190'),
             2
         );
-        $beginningEquity = round($openAssets - $bal($openingMap, '2010'), 2);
+        $beginningEquity = round($openAssets - $bal($openingMap, '2010') - $bal($openingMap, '2020'), 2);
 
         $capitalContributions = round($act('3010')['credit'] - $act('3010')['debit'], 2);
         $periodWithdrawals = round($act('3020')['debit'] - $act('3020')['credit'], 2);
@@ -163,8 +164,9 @@ class FinancialStatementController extends Controller
         $endCash = $cash;
         $deltaAr = round($ar - $bal($openingMap, '1020'), 2);
         $deltaInv = round($inventory - $bal($openingMap, '1030'), 2);
+        $deltaAp = round($accountsPayable - $bal($openingMap, '2020'), 2);
         $depreciation = (float) (collect($opexLines)->firstWhere('code', '6040')['amount'] ?? 0);
-        $operatingCash = round($netIncome + $depreciation - $deltaAr - $deltaInv, 2);
+        $operatingCash = round($netIncome + $depreciation - $deltaAr - $deltaInv + $deltaAp, 2);
 
         $ppeIncrease = round(
             $accounting->sumFromMap(['1110', '1120', '1130', '1140'], $closingMap)
@@ -199,6 +201,7 @@ class FinancialStatementController extends Controller
                 'ppe_net' => $ppeNet,
                 'total_assets' => $totalAssets,
                 'loans_payable' => $loansPayable,
+                'accounts_payable' => $accountsPayable,
                 'total_liabilities' => $totalLiabilities,
                 'capital' => $equityCapital,
                 'withdrawals' => $equityDrawings,
@@ -219,6 +222,7 @@ class FinancialStatementController extends Controller
                 'depreciation' => $depreciation,
                 'delta_ar' => $deltaAr,
                 'delta_inventory' => $deltaInv,
+                'delta_ap' => $deltaAp,
                 'operating' => $operatingCash,
                 'investing' => $investingCash,
                 'financing' => $financingCash,
